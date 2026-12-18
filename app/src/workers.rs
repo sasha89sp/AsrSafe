@@ -220,10 +220,10 @@ pub fn trigger_network_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
             match asrsafe_infra::network::build_http_client(
                 Duration::from_secs(10),
                 Some("AsrSafe/1.0"),
-                proxy.as_ref(),
+                proxy_cfg.as_ref(),
             ) {
                 Ok(_) => {
-                    let route = proxy
+                    let route = proxy_cfg
                         .as_ref()
                         .map(ProxyConfig::masked_label)
                         .unwrap_or_else(|| "Прямое подключение".to_string());

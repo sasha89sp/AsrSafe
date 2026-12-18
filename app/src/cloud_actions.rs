@@ -93,8 +93,6 @@ pub fn spawn_explorer_search(weak: Weak<MainWindow>, ctx: Arc<AppContext>, query
     let runtime = Arc::clone(&ctx.runtime);
     let paths = ctx.paths.clone();
     let vault = Arc::clone(&ctx.vault);
-    let store = Arc::clone(&ctx.store);
-    let proxy = Arc::clone(&ctx.proxy);
     runtime.spawn(async move {
         let q = query.trim().to_string();
         if q.is_empty() {
@@ -150,8 +148,6 @@ pub fn spawn_safe_restore(
     let runtime = Arc::clone(&ctx.runtime);
     let paths = ctx.paths.clone();
     let vault = Arc::clone(&ctx.vault);
-    let store = Arc::clone(&ctx.store);
-    let proxy = Arc::clone(&ctx.proxy);
     runtime.spawn(async move {
         let last_run = paths.data_dir.join("LastRun");
         let restore_base = paths.data_dir.join("Restores");
