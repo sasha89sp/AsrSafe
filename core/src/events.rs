@@ -58,12 +58,7 @@ impl StartupReport {
         });
     }
 
-    pub fn record_fail(
-        &mut self,
-        step: StartupStep,
-        duration_ms: u64,
-        message: impl Into<String>,
-    ) {
+    pub fn record_fail(&mut self, step: StartupStep, duration_ms: u64, message: impl Into<String>) {
         let msg = message.into();
         self.entries.push(StartupStepEntry {
             step,

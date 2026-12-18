@@ -47,11 +47,8 @@ impl TeraBoxTransport {
         base_host: Option<&str>,
         proxy: Option<&crate::network::ProxyConfig>,
     ) -> Result<Self, CloudError> {
-        let client = crate::network::build_http_client(
-            Duration::from_secs(180),
-            Some(USER_AGENT),
-            proxy,
-        )?;
+        let client =
+            crate::network::build_http_client(Duration::from_secs(180), Some(USER_AGENT), proxy)?;
 
         let host = base_host
             .map(|h| h.trim().trim_start_matches("https://").trim_end_matches('/').to_string())

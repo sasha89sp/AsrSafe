@@ -404,9 +404,10 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                 let endpoint = cfg.endpoint.clone();
                 let mgr = asrsafe_infra::AwgTunnelManager::new(cfg);
                 let result = match mgr.connect().await {
-                    Ok(_) => mgr
-                        .perform_handshake(std::time::Duration::from_secs(5))
-                        .await,
+                    Ok(_) => {
+                        mgr.perform_handshake(std::time::Duration::from_secs(5))
+                            .await
+                    }
                     Err(e) => Err(e),
                 };
                 match result {

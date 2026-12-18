@@ -12,9 +12,7 @@ use tokio::runtime::Runtime;
 use asrsafe_infra::archiver::run_archiver_self_test;
 use asrsafe_infra::logging::build_redacted_log_export;
 use asrsafe_infra::updater::{check_github_release, UpdateCheckResult};
-use asrsafe_infra::{
-    AwgTunnelManager, BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore,
-};
+use asrsafe_infra::{AwgTunnelManager, BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore};
 use asrsafe_platform::PlatformPaths;
 
 use crate::MainWindow;

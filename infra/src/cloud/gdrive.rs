@@ -19,7 +19,9 @@ const RESUMABLE_CHUNK_SIZE: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub enum GoogleDriveMode {
-    OAuth2 { access_token: String },
+    OAuth2 {
+        access_token: String,
+    },
     SharedFolder {
         folder_id: String,
         access_token: Option<String>,

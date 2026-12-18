@@ -126,8 +126,14 @@ mod tests {
         fs::create_dir_all(root.join("src")).expect("mkdir");
         fs::write(root.join("src/a.txt"), b"top-secret").expect("write");
         let zip_path = root.join("Batch_001.zip");
-        pack_streaming_batch(&root.join("src"), &["a.txt".into()], &zip_path, Some("Right1"), false)
-            .expect("pack");
+        pack_streaming_batch(
+            &root.join("src"),
+            &["a.txt".into()],
+            &zip_path,
+            Some("Right1"),
+            false,
+        )
+        .expect("pack");
 
         let err = unpack_batch(&zip_path, &root.join("out"), Some("Wrong2"))
             .expect_err("wrong password must fail");
