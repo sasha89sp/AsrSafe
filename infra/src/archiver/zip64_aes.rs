@@ -251,10 +251,12 @@ pub fn unpack_batch(
     for entry in tar.entries()? {
         let mut entry = entry?;
         let rel = entry.path()?.into_owned();
-        if rel
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir))
-        {
+        if rel.components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::ParentDir | std::path::Component::RootDir
+            )
+        }) {
             return Err(ArchiverError::UnsafePath(rel.display().to_string()));
         }
         let target_path = dest_dir.join(&rel);

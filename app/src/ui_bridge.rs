@@ -240,7 +240,12 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                 asrsafe_platform::set_wake_lock(next);
                 window.set_wake_lock_active(next);
                 window.set_toast_text(
-                    if next { "Wake Lock активирован" } else { "Wake Lock снят" }.into(),
+                    if next {
+                        "Wake Lock активирован"
+                    } else {
+                        "Wake Lock снят"
+                    }
+                    .into(),
                 );
             }
         });

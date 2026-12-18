@@ -45,9 +45,7 @@ impl ExcludeRules {
                 if file_name.ends_with(ext) {
                     return true;
                 }
-            } else if lower
-                .split('/')
-                .any(|segment| segment == pat.as_str())
+            } else if lower.split('/').any(|segment| segment == pat.as_str())
                 || file_name == pat.as_str()
             {
                 return true;

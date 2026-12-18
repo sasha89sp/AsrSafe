@@ -51,7 +51,12 @@ impl TeraBoxTransport {
             crate::network::build_http_client(Duration::from_secs(180), Some(USER_AGENT), proxy)?;
 
         let host = base_host
-            .map(|h| h.trim().trim_start_matches("https://").trim_end_matches('/').to_string())
+            .map(|h| {
+                h.trim()
+                    .trim_start_matches("https://")
+                    .trim_end_matches('/')
+                    .to_string()
+            })
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| TERABOX_DEFAULT_HOST.to_string());
 
