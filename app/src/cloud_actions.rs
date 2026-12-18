@@ -244,13 +244,17 @@ pub fn spawn_terabox_recycle_clear(weak: Weak<MainWindow>, ctx: Arc<AppContext>)
         let msg = match ndus {
             None => "Откройте vault.enc и укажите cookie ndus для TeraBox.".to_string(),
             Some(cookie) if cookie.trim().is_empty() => "Cookie ndus пустой.".to_string(),
-            Some(cookie) => match TeraBoxTransport::new_with_proxy(cookie, None, proxy_cfg.as_ref()) {
-                Ok(t) => match t.clear_recycle_bin().await {
-                    Ok(()) => "Корзина TeraBox успешно очищена (/api/recycle/clear).".to_string(),
-                    Err(err) => format!("Не удалось очистить корзину TeraBox: {err}"),
-                },
-                Err(err) => format!("Ошибка создания TeraBoxTransport: {err}"),
-            },
+            Some(cookie) => {
+                match TeraBoxTransport::new_with_proxy(cookie, None, proxy_cfg.as_ref()) {
+                    Ok(t) => match t.clear_recycle_bin().await {
+                        Ok(()) => {
+                            "Корзина TeraBox успешно очищена (/api/recycle/clear).".to_string()
+                        }
+                        Err(err) => format!("Не удалось очистить корзину TeraBox: {err}"),
+                    },
+                    Err(err) => format!("Ошибка создания TeraBoxTransport: {err}"),
+                }
+            }
         };
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(ui) = weak.upgrade() {
