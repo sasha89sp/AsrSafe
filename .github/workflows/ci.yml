@@ -87,6 +87,28 @@ jobs:
       - name: Run tests on Windows (cargo-nextest)
         run: cargo nextest run --workspace --target x86_64-pc-windows-msvc
 
+      - name: Package portable binary and compute SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          $src = "target/x86_64-pc-windows-msvc/ci/AsrSafe.exe"
+          if (-not (Test-Path $src)) {
+            $src = "target/x86_64-pc-windows-msvc/release/AsrSafe.exe"
+          }
+          $dst = "dist-release/AsrSafe-windows-x86_64-portable.exe"
+          Copy-Item $src $dst
+          $hash = (Get-FileHash -Algorithm SHA256 $dst).Hash.ToLower()
+          "$hash  AsrSafe-windows-x86_64-portable.exe" | Set-Content -Path "$dst.sha256" -NoNewline
+          Write-Host "SHA-256: $hash"
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AsrSafe-windows-x86_64-portable
+          path: |
+            dist-release/AsrSafe-windows-x86_64-portable.exe
+            dist-release/AsrSafe-windows-x86_64-portable.exe.sha256
+
   android-apk:
     name: Build Android APK (arm64-v8a)
     runs-on: ubuntu-latest
