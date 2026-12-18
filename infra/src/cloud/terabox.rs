@@ -274,6 +274,7 @@ impl CloudTransport for TeraBoxTransport {
     ) -> BoxFuture<'a, Result<(), CloudError>> {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
+            let (total_size, block_md5s) = Self::compute_block_md5s(local_path).await?;
             let block_list_json =
                 serde_json::to_string(&block_md5s).map_err(|e| CloudError::Parse(e.to_string()))?;
 
