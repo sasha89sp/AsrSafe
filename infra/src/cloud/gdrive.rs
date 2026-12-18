@@ -1,6 +1,7 @@
 //! Реализация `GoogleDriveTransport` (2 режима):
 //! 1. OAuth 2.0 (PKCE) — личный Google Диск.
 //! 2. Общая папка по ссылке (`folder_id`, `supportsAllDrives=true`).
+//!
 //! Загрузка через Resumable Upload API v3.
 
 use std::path::Path;
