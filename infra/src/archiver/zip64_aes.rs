@@ -138,62 +138,62 @@ pub fn pack_streaming_batch_from_source(
     let mut skipped_files = Vec::new();
 
     let mut zip = ZipWriter::new(out_file);
-        let mut options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Stored)
-            .large_file(true);
+    let mut options = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Stored)
+        .large_file(true);
 
-        if let Some(pwd) = password {
-            if !pwd.is_empty() {
-                options = options.with_aes_encryption(AesMode::Aes256, pwd);
-            }
+    if let Some(pwd) = password {
+        if !pwd.is_empty() {
+            options = options.with_aes_encryption(AesMode::Aes256, pwd);
         }
+    }
 
-        zip.start_file(PAYLOAD_TAR_NAME, options)?;
-        let mut tar_builder = TarBuilder::new(&mut zip);
+    zip.start_file(PAYLOAD_TAR_NAME, options)?;
+    let mut tar_builder = TarBuilder::new(&mut zip);
 
-        for entry in entries {
-            if entry.is_dir {
-                continue;
-            }
-            let normalized_name = entry.relative_path.replace('\\', "/");
-            let mut reader = match source.open_read(&normalized_name) {
-                Ok(r) => r,
-                Err(err) => {
-                    tracing::warn!(
-                        target: "asrsafe::archiver",
-                        source = %source.source_id(),
-                        file = %normalized_name,
-                        error = %err,
-                        "Не удалось открыть файл из BackupSource — пропущен"
-                    );
-                    skipped_files.push(normalized_name);
-                    continue;
-                }
-            };
-
-            let mut header = TarHeader::new_gnu();
-            header.set_size(entry.size_bytes);
-            header.set_mode(0o644);
-            header.set_mtime(entry.mtime_unix.max(0) as u64);
-            header.set_cksum();
-
-            if let Err(err) = tar_builder.append_data(&mut header, &normalized_name, &mut reader) {
+    for entry in entries {
+        if entry.is_dir {
+            continue;
+        }
+        let normalized_name = entry.relative_path.replace('\\', "/");
+        let mut reader = match source.open_read(&normalized_name) {
+            Ok(r) => r,
+            Err(err) => {
                 tracing::warn!(
                     target: "asrsafe::archiver",
                     source = %source.source_id(),
                     file = %normalized_name,
                     error = %err,
-                    "Ошибка потокового чтения из BackupSource — пропущен"
+                    "Не удалось открыть файл из BackupSource — пропущен"
                 );
                 skipped_files.push(normalized_name);
                 continue;
             }
-            packed_files.push(normalized_name);
-        }
+        };
 
-        tar_builder.finish()?;
-        drop(tar_builder);
-        let mut out_file = zip.finish()?;
+        let mut header = TarHeader::new_gnu();
+        header.set_size(entry.size_bytes);
+        header.set_mode(0o644);
+        header.set_mtime(entry.mtime_unix.max(0) as u64);
+        header.set_cksum();
+
+        if let Err(err) = tar_builder.append_data(&mut header, &normalized_name, &mut reader) {
+            tracing::warn!(
+                target: "asrsafe::archiver",
+                source = %source.source_id(),
+                file = %normalized_name,
+                error = %err,
+                "Ошибка потокового чтения из BackupSource — пропущен"
+            );
+            skipped_files.push(normalized_name);
+            continue;
+        }
+        packed_files.push(normalized_name);
+    }
+
+    tar_builder.finish()?;
+    drop(tar_builder);
+    let mut out_file = zip.finish()?;
 
     out_file.flush()?;
     if fsync_output {
