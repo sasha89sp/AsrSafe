@@ -79,3 +79,10 @@ pub fn set_autostart_enabled(_enabled: bool) -> Result<(), String> {
 pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
     Ok(false)
 }
+
+pub fn spawn_tray<F>(_tooltip: &str, _on_action: F) -> Result<crate::common::TrayHandle, String>
+where
+    F: Fn(crate::common::TrayAction) + Send + Sync + 'static,
+{
+    Err("Системный трей Shell_NotifyIconW доступен только в Windows Portable".to_string())
+}

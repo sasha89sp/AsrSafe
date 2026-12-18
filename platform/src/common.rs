@@ -93,3 +93,32 @@ pub struct UsbDeviceInfo {
     pub volume_label: String,
     pub has_marker: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayAction {
+    ShowWindow,
+    QueueStatus,
+    Quit,
+}
+
+/// Управляет жизненным циклом иконки системного трея.
+/// При освобождении (`Drop`) автоматически удаляет иконку и завершает её поток.
+pub struct TrayHandle {
+    stop_fn: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl TrayHandle {
+    pub fn new(stop_fn: Box<dyn FnOnce() + Send>) -> Self {
+        Self {
+            stop_fn: Some(stop_fn),
+        }
+    }
+}
+
+impl Drop for TrayHandle {
+    fn drop(&mut self) {
+        if let Some(stop) = self.stop_fn.take() {
+            stop();
+        }
+    }
+}

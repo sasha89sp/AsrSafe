@@ -28,6 +28,14 @@ pub enum CloudError {
     Api { status: u16, message: String },
     #[error("Ошибка разбора ответа провайдера: {0}")]
     Parse(String),
+    #[error("Ошибка настройки прокси: {0}")]
+    Proxy(String),
+}
+
+impl From<crate::network::ProxyError> for CloudError {
+    fn from(err: crate::network::ProxyError) -> Self {
+        Self::Proxy(err.to_string())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -62,10 +62,14 @@ struct DriveListResp {
 
 impl GoogleDriveTransport {
     pub fn new(mode: GoogleDriveMode) -> Result<Self, CloudError> {
-        let client = Client::builder()
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(180))
-            .build()?;
+        Self::new_with_proxy(mode, None)
+    }
+
+    pub fn new_with_proxy(
+        mode: GoogleDriveMode,
+        proxy: Option<&crate::network::ProxyConfig>,
+    ) -> Result<Self, CloudError> {
+        let client = crate::network::build_http_client(Duration::from_secs(180), None, proxy)?;
         Ok(Self { client, mode })
     }
 

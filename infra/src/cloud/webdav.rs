@@ -20,10 +20,16 @@ pub struct WebDavTransport {
 
 impl WebDavTransport {
     pub fn new(base_url: impl Into<String>, username: impl Into<String>, password: impl Into<String>) -> Result<Self, CloudError> {
-        let client = Client::builder()
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(120))
-            .build()?;
+        Self::new_with_proxy(base_url, username, password, None)
+    }
+
+    pub fn new_with_proxy(
+        base_url: impl Into<String>,
+        username: impl Into<String>,
+        password: impl Into<String>,
+        proxy: Option<&crate::network::ProxyConfig>,
+    ) -> Result<Self, CloudError> {
+        let client = crate::network::build_http_client(Duration::from_secs(120), None, proxy)?;
 
         Ok(Self {
             client,

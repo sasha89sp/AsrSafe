@@ -52,6 +52,10 @@
 │       ├── secrets.rs              # Vault AES-256-GCM + Argon2id + памятка паролей
 │       ├── logging.rs              # tracing + ротация в UserData/logs/ + маскирование
 │       ├── metrics.rs              # BottleneckAnalyzer (CPU/RAM/Handles/>100мс)
+│       ├── network/
+│       │   ├── mod.rs              # Экспорт прокси и AmneziaWG
+│       │   ├── proxy.rs            # HTTP/SOCKS5/socks5h ProxyConfig + build_http_client
+│       │   └── amneziawg.rs        # Изолированный userspace UDP-менеджер AmneziaWG
 │       ├── archiver/
 │       │   ├── mod.rs              # Публичный API архиватора + Self-Test roundtrip
 │       │   ├── zip64_aes.rs        # Потоковый ZIP64 + Stored TAR + WinZip AE-2
@@ -60,21 +64,22 @@
 │       ├── usb.rs                  # Проверка USB (.asrbox_target), sync_all, SHA-256
 │       ├── explorer.rs             # Поиск по index.zip, manifest.txt, безопасное восстановление
 │       ├── cloud/
-│       │   ├── mod.rs              # CloudTransport trait, ошибки, QuotaInfo, Entry
+│       │   ├── mod.rs              # CloudTransport trait, ошибки (incl. Proxy), QuotaInfo, Entry
 │       │   ├── oauth_pkce.rs       # OAuth 2.0 PKCE (RFC 7636 S256)
-│       │   ├── webdav.rs           # WebDavTransport (PROPFIND/MKCOL/PUT/GET/DELETE)
-│       │   ├── terabox.rs          # TeraBoxTransport (ndus, jsToken, 3-этапная, корзина)
+│       │   ├── webdav.rs           # WebDavTransport (PROPFIND/MKCOL/PUT/GET/DELETE + прокси)
+│       │   ├── terabox.rs          # TeraBoxTransport (ndus, jsToken, 3-этапная, корзина + прокси)
 │       │   ├── terabox_protocol.rs # DTO, errno, jsToken парсер, multipart-билдер
-│       │   ├── gdrive.rs           # GoogleDriveTransport (OAuth2 + Shared Folder, v3 resumable)
-│       │   └── dropbox.rs          # DropboxTransport (API v2 upload_session)
+│       │   ├── gdrive.rs           # GoogleDriveTransport (OAuth2 + Shared Folder + прокси)
+│       │   └── dropbox.rs          # DropboxTransport (API v2 upload_session + прокси)
 │       └── updater.rs              # GitHub Releases, SemVer, SHA-256, UserData backup, self-replace
 │
 ├── platform/                       # Слой 3: Единственный ОС-зависимый слой
 │   ├── Cargo.toml
 │   └── src/
 │       ├── lib.rs
-│       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, USB info
-│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, USB
+│       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, TrayAction/Handle
+│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB
+│       ├── windows_tray.rs         # Нативный трей Windows (Shell_NotifyIconW + меню)
 │       ├── android.rs              # Каталоги Android, Wi-Fi/charging, журнал старта
 │       └── fallback.rs             # Linux / macOS / iOS мягкая деградация
 │
@@ -83,19 +88,20 @@
 │   ├── build.rs                    # Компиляция ui/main.slint + встраивание .ico (winres)
 │   └── src/
 │       ├── lib.rs                  # 5-шаговый старт, AppController
-│       ├── main.rs                 # Точка входа (windows_subsystem = "windows")
-│       ├── ui_bridge.rs            # Связка данных и коллбэков Slint
-│       └── workers.rs              # Фоновые задачи (Self-Test, метрики, WebDAV, backup)
+│       ├── main.rs                 # Точка входа (трей Windows + диалог ошибки старта)
+│       ├── ui_bridge.rs            # Связка данных, прокси и коллбэков Slint
+│       └── workers.rs              # Фоновые задачи (Self-Test, метрики, бэкап, обновления)
 │
 └── ui/                             # Слой 5: Чистый Slint UI
     ├── theme.slint                 # Палитра Fluent (dark/light/accent)
     ├── icons.slint                 # Логотип «Замок-Блок» и векторные значки
     ├── strings.slint               # Строки локализации (ru / en)
     ├── widgets.slint               # Карточки, бейджи, кнопки, прогресс, чипы сети
+    ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар, диалог сбоя старта
     ├── tab_sync.slint              # Вкладка «Задачи и Облака»
     ├── tab_queue.slint             # Вкладка «Активная очередь»
     ├── tab_explorer.slint          # Вкладка «Проводник облака»
     ├── tab_diag.slint              # Вкладка «Диагностика и Обновления»
-    ├── tab_platform.slint          # Вкладка «Система и ОС» (Windows / Android)
+    ├── tab_platform.slint          # Вкладка «Система и ОС» (сеть/прокси + Windows/Android)
     └── main.slint                  # Адаптивное окно (1140/540/390px) и модалки
 ```

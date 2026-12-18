@@ -286,3 +286,9 @@ pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
     Ok(false)
 }
 
+pub fn spawn_tray<F>(tooltip: &str, on_action: F) -> Result<crate::common::TrayHandle, String>
+where
+    F: Fn(crate::common::TrayAction) + Send + Sync + 'static,
+{
+    crate::windows_tray::spawn_tray(tooltip, on_action)
+}

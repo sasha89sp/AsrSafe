@@ -1,0 +1,287 @@
+// Мобильные элементы навигации (Android / узкое окно < 520px),
+// настраиваемая строка состояния и диалог ошибки старта с 5-шаговым журналом.
+
+import { Theme } from "theme.slint";
+import { Strings } from "strings.slint";
+import { LockBlockLogo } from "icons.slint";
+import { ActionButton, StatusBadge } from "widgets.slint";
+
+export component StatusBarStrip inherits Rectangle {
+    in property <string> toast-text: "";
+    in property <string> cpu-text: "0.0%";
+    in property <string> ram-text: "0.0 МБ";
+    in property <string> handles-text: "0";
+
+    height: 28px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: space-between;
+
+        Text {
+            text: root.toast-text != "" ? root.toast-text : "AsrSafe • SQLite WAL • .asrbox.lock";
+            color: root.toast-text != "" ? Theme.accent : Theme.text-muted;
+            font-size: 11px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: "CPU " + root.cpu-text + " • " + root.ram-text + " • H:" + root.handles-text;
+            color: Theme.text-muted;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component BottomNavBtn inherits Rectangle {
+    in property <string> mark;
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    background: root.active ? Theme.accent-soft : transparent;
+    border-radius: 6px;
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 4px;
+        spacing: 1px;
+        alignment: center;
+        Text {
+            text: root.mark;
+            color: root.active ? Theme.accent : Theme.text-muted;
+            font-size: 13px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Theme.accent : Theme.text-muted;
+            font-size: 9px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component MobileBottomNav inherits Rectangle {
+    in-out property <int> active-tab: 0;
+
+    height: 48px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+
+        BottomNavBtn { mark: "☁"; label: "Задачи"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
+        BottomNavBtn { mark: "↑"; label: "Очередь"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
+        BottomNavBtn { mark: "□"; label: "Облако"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
+        BottomNavBtn { mark: "●"; label: "Диагн."; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
+        BottomNavBtn { mark: "⚙"; label: "ОС"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
+    }
+}
+
+component DrawerRow inherits Rectangle {
+    in property <string> mark;
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 40px;
+    border-radius: 7px;
+    background: root.active ? Theme.accent-soft : (ta.has-hover ? Theme.bg-hover : transparent);
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        alignment: start;
+
+        Text {
+            text: root.mark;
+            color: root.active ? Theme.accent : Theme.text-muted;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Theme.accent : Theme.text-main;
+            font-size: 13px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component MobileDrawerOverlay inherits Rectangle {
+    in-out property <bool> open: false;
+    in-out property <int> active-tab: 0;
+    in property <string> data-dir: "";
+    in property <bool> has-errors: false;
+
+    visible: root.open;
+    background: #00000077;
+
+    // Закрытие по нажатию на затемнённый фон
+    TouchArea {
+        clicked => { root.open = false; }
+    }
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 248px;
+        height: root.height;
+        background: Theme.bg-surface;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+
+        // Перехват кликов внутри панели
+        TouchArea {}
+
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 8px;
+                    LockBlockLogo { size: 24px; }
+                    Text {
+                        text: "AsrSafe";
+                        color: Theme.text-main;
+                        font-size: 14px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                ActionButton {
+                    text: "✕";
+                    clicked => { root.open = false; }
+                }
+            }
+
+            DrawerRow { mark: "☁"; label: Strings.tab-sync; active: root.active-tab == 0; clicked => { root.active-tab = 0; root.open = false; } }
+            DrawerRow { mark: "↑"; label: Strings.tab-queue; active: root.active-tab == 1; clicked => { root.active-tab = 1; root.open = false; } }
+            DrawerRow { mark: "□"; label: Strings.tab-explorer; active: root.active-tab == 2; clicked => { root.active-tab = 2; root.open = false; } }
+            DrawerRow { mark: "●"; label: Strings.tab-diag; active: root.active-tab == 3; clicked => { root.active-tab = 3; root.open = false; } }
+            DrawerRow { mark: "⚙"; label: Strings.tab-platform; active: root.active-tab == 4; clicked => { root.active-tab = 4; root.open = false; } }
+
+            Rectangle { vertical-stretch: 1; }
+
+            StatusBadge {
+                text: root.has-errors ? "Есть проблемы" : Strings.health-ok;
+                bg: root.has-errors ? Theme.danger-soft : Theme.success-soft;
+                fg: root.has-errors ? Theme.danger : Theme.success;
+            }
+            Text {
+                text: root.data-dir;
+                color: Theme.text-muted;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+export component StartupErrorDialog inherits Rectangle {
+    in property <bool> open: false;
+    in property <string> error-message: "";
+    in property <string> startup-log: "";
+    callback copy-log();
+    callback close-dialog();
+
+    visible: root.open;
+    background: #000000aa;
+
+    TouchArea {}
+
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: Math.min(root.width - 24px, 500px);
+        height: Math.min(root.height - 32px, 380px);
+        border-radius: 12px;
+        background: Theme.bg-card;
+        border-width: 1px;
+        border-color: Theme.danger;
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Сбой запуска AsrSafe";
+                    color: Theme.danger;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                StatusBadge { text: "5 шагов"; bg: Theme.danger-soft; fg: Theme.danger; }
+            }
+
+            Text {
+                text: root.error-message;
+                color: Theme.text-main;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 8px;
+                background: Theme.bg-input;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                Flickable {
+                    viewport-height: log-text.preferred-height + 16px;
+                    log-text := Text {
+                        x: 8px;
+                        y: 8px;
+                        width: parent.width - 16px;
+                        text: root.startup-log;
+                        color: Theme.text-main;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                ActionButton {
+                    text: "Сохранить лог";
+                    clicked => { root.copy-log(); }
+                }
+                ActionButton {
+                    text: "Закрыть";
+                    primary: true;
+                    clicked => { root.close-dialog(); }
+                }
+            }
+        }
+    }
+}

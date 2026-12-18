@@ -27,8 +27,8 @@ thiserror = "2.0"
 semver = "1.0"
 
 # Async runtime & networking (pure Rust TLS, no OpenSSL)
-tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "net"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "socks"] }
 futures-util = "0.3"
 base64 = "0.22"
 quick-xml = "0.37"

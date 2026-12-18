@@ -62,6 +62,13 @@ pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
     Ok(false)
 }
 
+pub fn spawn_tray<F>(_tooltip: &str, _on_action: F) -> Result<crate::common::TrayHandle, String>
+where
+    F: Fn(crate::common::TrayAction) + Send + Sync + 'static,
+{
+    Err("Системный трей Windows недоступен на Android".to_string())
+}
+
 fn count_proc_fds() -> u64 {
     std::fs::read_dir("/proc/self/fd")
         .map(|it| it.count() as u64)

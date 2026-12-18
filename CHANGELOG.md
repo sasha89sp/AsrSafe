@@ -25,3 +25,10 @@
 - Расширен `infra/src/updater.rs`: подбор ассета под ОС (`.exe`/`.apk`/`.AppImage`/`.dmg`), скачивание, автобэкап `UserData/` перед обновлением и генерация скрипта самозамены Windows portable `.exe`.
 - Добавлен автозапуск Windows (`HKCU\...\Run --minimized`, выключен по умолчанию) с автопочинкой пути при переносе `.exe`.
 - Обновлены вкладки Slint (`TabExplorer`, `TabQueue`, `TabDiag`, `TabPlatform`) и `ui_bridge.rs` (Wake Lock, защита ротации `>50%`, одноразовый сон/гибернация/выкл, очистка корзины TeraBox, безопасное восстановление, автобэкап `UserData/`).
+
+### Добавлено (Этап 3 — Прокси, AmneziaWG Userspace, Трей Windows и Android UI)
+- Добавлен сетевой слой `infra/src/network/`: `ProxyConfig` (`Direct`, `HTTP`, `SOCKS5`, `socks5h` с маскированием паролей) и единый `build_http_client`, подключённый во все 4 `CloudTransport` (`WebDAV`, `TeraBox`, `Google Drive`, `Dropbox`).
+- Добавлен `CloudError::Proxy` для понятной диагностики ошибок прокси.
+- Реализован изолированный userspace UDP-менеджер `infra/src/network/amneziawg.rs` (жизненный цикл `tokio::net::UdpSocket`, генерация junk-пакетов `Jc`/`Jmin`/`Jmax`, обфускация кадров `S1`/`S2` + `H1–H4`, `recv_with_timeout`, loopback-тесты).
+- Реализован нативный системный трей Windows (`platform/src/windows_tray.rs`, `Shell_NotifyIconW`, `HWND_MESSAGE`, меню «Показать AsrSafe» / «Активная очередь» / «Выход», автоудаление иконки в `Drop`) с безопасными заглушками для Android/fallback.
+- Создан модуль `ui/mobile_chrome.slint` и обновлены `ui/main.slint`, `ui/tab_platform.slint`, `app/src/main.rs`, `app/src/ui_bridge.rs`: выдвижное меню свайпом слева, скрываемая нижняя панель, выбор позиции строки состояния (снизу/сверху/скрыта), переключатели Android (`Только Wi-Fi` / `На зарядке`), блок проверки прокси и модальный диалог сбоя запуска с 5-шаговым журналом.

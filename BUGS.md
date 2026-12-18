@@ -1,10 +1,10 @@
 # BUGS.md — Известные баги и ограничения ОС
 
-## Известные ограничения (после Этапа 2)
-- **Windows Tray:** автозапуск через реестр `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` с флагом `--minimized` и самовосстановлением пути уже реализован; системный трей (`Shell_NotifyIconW`) перенесён на Этап 3.
-- **Интеграционные тесты облаков:** `WebDavTransport`, `TeraBoxTransport`, `GoogleDriveTransport` (OAuth2 PKCE и общая папка) и `DropboxTransport` реализованы в коде; живой прогон против реальных API и тонкая доводка нестандартных ответов квот (например, Яндекс.Диск / Mail.ru WebDAV) выполняются после первого пуша на GitHub.
+## Известные ограничения (после Этапа 3)
+- **Криптообмен AmneziaWG:** реализованы парсер `.conf`, генерация junk-пакетов (`Jc`, `Jmin`, `Jmax`), обфускация кадров (`S1`, `S2`, `H1–H4`) и изолированный UDP-сокет (`AwgTunnelManager`); полный криптографический handshake `Noise_IKpsk2` + `ChaCha20-Poly1305` / туннельный стек для маршрутизации HTTP поверх WG запланированы на Этап 4.
+- **Интеграционные тесты облаков и прокси:** `WebDavTransport`, `TeraBoxTransport`, `GoogleDriveTransport`, `DropboxTransport` и `ProxyConfig` (`HTTP`/`SOCKS5`/`socks5h`) готовы в коде; живой прогон против реальных API и доводка квот выполняются после первого пуша на GitHub.
 - **Сборка в среде AI Studio:** локально отсутствует компилятор `rustc`/`cargo`, поэтому компиляция, `clippy`, `fmt` и `nextest` выполняются в GitHub Actions CI (`ubuntu-latest` и `windows-latest`).
-- **Сеть и AmneziaWG Userspace:** реализован строгий парсер/валидатор `.conf` (`Jc`, `Jmin`, `Jmax`, `S1`, `S2`, `H1–H4`); проксирование HTTP/SOCKS5 в `CloudTransport` и сам userspace UDP-туннель запланированы на Этап 3.
+- **Android Foreground Service:** UI-адаптация (свайп-меню, нижняя панель, позиция статус-бара, переключатели Wi-Fi/зарядка, диалог сбоя запуска) завершена; связка с нативным Android Foreground Service / WakeLock JNI выполняется при настройке Android-сборки (`cargo-apk` / `gradle`).
 
 ## Закрытые баги
 - *(пока нет — стартовая версия `v1.0.0`)*

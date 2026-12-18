@@ -271,6 +271,79 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
+    // Переключение режима прокси (Прямое / HTTP / SOCKS5h)
+    {
+        let weak = ui.as_weak();
+        ui.on_cycle_proxy_mode(move || {
+            if let Some(window) = weak.upgrade() {
+                let next = (window.get_proxy_mode_idx() + 1) % 3;
+                window.set_proxy_mode_idx(next);
+                let status = match next {
+                    1 => {
+                        if window.get_proxy_url_input().trim().is_empty() {
+                            window.set_proxy_url_input("http://127.0.0.1:8080".into());
+                        }
+                        "Режим: HTTP-прокси • AmneziaWG: отключён"
+                    }
+                    2 => {
+                        if window.get_proxy_url_input().trim().is_empty() {
+                            window.set_proxy_url_input("socks5h://127.0.0.1:1080".into());
+                        }
+                        "Режим: SOCKS5h (удалённый DNS) • AmneziaWG: отключён"
+                    }
+                    _ => "Прямое подключение • AmneziaWG: отключён",
+                };
+                window.set_network_status(status.into());
+            }
+        });
+    }
+
+    // Проверка и валидация HTTP/SOCKS5 прокси (пароль маскируется)
+    {
+        let weak = ui.as_weak();
+        ui.on_apply_proxy(move |raw_url| {
+            let input = raw_url.to_string();
+            if let Some(window) = weak.upgrade() {
+                match asrsafe_infra::ProxyConfig::from_url(&input) {
+                    Ok(cfg) => {
+                        let check = asrsafe_infra::network::build_http_client(
+                            std::time::Duration::from_secs(15),
+                            Some("AsrSafe/1.0"),
+                            Some(&cfg),
+                        );
+                        match check {
+                            Ok(_) => {
+                                let mode_idx = match cfg.kind {
+                                    asrsafe_infra::ProxyKind::Direct => 0,
+                                    asrsafe_infra::ProxyKind::Http => 1,
+                                    asrsafe_infra::ProxyKind::Socks5 => 2,
+                                };
+                                window.set_proxy_mode_idx(mode_idx);
+                                let label = cfg.masked_label();
+                                window.set_network_status(
+                                    format!("{label} • проверен • AmneziaWG: готов").into(),
+                                );
+                                window.set_toast_text(
+                                    format!("Конфигурация прокси валидна: {label}").into(),
+                                );
+                            }
+                            Err(err) => {
+                                let msg = format!("Ошибка сборки HTTP-клиента: {err}");
+                                window.set_network_status(msg.clone().into());
+                                window.set_toast_text(msg.into());
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        let msg = format!("Некорректный прокси: {err}");
+                        window.set_network_status(msg.clone().into());
+                        window.set_toast_text(msg.into());
+                    }
+                }
+            }
+        });
+    }
+
     spawn_metrics_loop(ui.as_weak(), ctx);
 }
 

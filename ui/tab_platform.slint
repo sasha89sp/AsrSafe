@@ -9,10 +9,24 @@ export component TabPlatform inherits Flickable {
     in property <bool> is-android: false;
     in property <string> data-dir: "UserData\\";
     in property <string> startup-log: "";
+    in-out property <bool> autostart-enabled: false;
+    in-out property <bool> tray-active: false;
+    in-out property <bool> android-wifi-only: true;
+    in-out property <bool> android-charging-only: false;
+    in-out property <bool> show-bottom-nav: true;
+    in-out property <int> status-bar-pos: 0; // 0=снизу, 1=сверху, 2=скрыта
+    in-out property <int> proxy-mode-idx: 0; // 0=прямое, 1=HTTP, 2=SOCKS5h
+    in-out property <string> proxy-url-input: "";
+    in property <string> network-status: "Прямое подключение • AmneziaWG: отключён";
+
     callback toggle-theme();
     callback export-memo();
     callback toggle-autostart();
-    in-out property <bool> autostart-enabled: false;
+    callback cycle-proxy-mode();
+    callback apply-proxy(string);
+    callback cycle-status-bar-pos();
+    callback toggle-bottom-nav();
+    callback preview-startup-error();
 
     viewport-height: content.preferred-height;
 
@@ -43,6 +57,62 @@ export component TabPlatform inherits Flickable {
             }
         }
 
+        // Сеть и туннелирование (HTTP/SOCKS5 прокси + изолированный AmneziaWG)
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "СЕТЬ, ПРОКСИ И AMNEZIAWG";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge {
+                        text: root.proxy-mode-idx == 0 ? "Прямое" : (root.proxy-mode-idx == 1 ? "HTTP" : "SOCKS5h");
+                        bg: root.proxy-mode-idx == 0 ? Theme.bg-hover : Theme.accent-soft;
+                        fg: root.proxy-mode-idx == 0 ? Theme.text-muted : Theme.accent;
+                    }
+                }
+                Text {
+                    text: root.network-status;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    height: 32px;
+                    border-radius: 6px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: parent.height;
+                        text <=> root.proxy-url-input;
+                        color: Theme.text-main;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: "Режим прокси";
+                        clicked => { root.cycle-proxy-mode(); }
+                    }
+                    ActionButton {
+                        text: "Проверить прокси";
+                        primary: true;
+                        clicked => { root.apply-proxy(root.proxy-url-input); }
+                    }
+                }
+            }
+        }
+
         // Только Windows
         if root.is-windows : FluentCard {
             VerticalLayout {
@@ -56,10 +126,14 @@ export component TabPlatform inherits Flickable {
                         font-size: 10px;
                         font-weight: 700;
                     }
-                    StatusBadge { text: root.data-dir; bg: Theme.success-soft; fg: Theme.success; }
+                    StatusBadge {
+                        text: root.tray-active ? "Трей активен" : root.data-dir;
+                        bg: Theme.success-soft;
+                        fg: Theme.success;
+                    }
                 }
                 Text {
-                    text: "• Трей (закрытие по «X» сворачивает в трей)\n• Named Mutex (Single Instance)\n• Wake Lock (SetThreadExecutionState) и детектор полноэкранных игр\n• Одноразовый сон / гибернация / выключение после очереди\n• Автозапуск выключен по умолчанию (с автопочинкой пути)";
+                    text: "• Нативный системный трей (Shell_NotifyIconW)\n• Named Mutex (Single Instance) и перехват паник crash.log\n• Wake Lock (SetThreadExecutionState) и детектор полноэкранных игр\n• Одноразовый сон / гибернация / выключение после очереди\n• Автозапуск выключен по умолчанию (с автопочинкой пути)";
                     color: Theme.text-main;
                     font-size: 11px;
                     wrap: word-wrap;
@@ -94,10 +168,36 @@ export component TabPlatform inherits Flickable {
                     StatusBadge { text: "Мобильный UI"; bg: Theme.accent-soft; fg: Theme.accent; }
                 }
                 Text {
-                    text: "• Ограничения «Только Wi-Fi» и «Только на зарядке»\n• Фоновый сервис с уведомлением\n• Скрываемая нижняя панель и выбор позиции статус-бара\n• Диалог ошибки при сбое запуска с пошаговым журналом старта";
+                    text: "• Выдвижное меню свайпом слева и скрываемая нижняя панель\n• Выбор позиции строки состояния (снизу / сверху / скрыта)\n• Диалог ошибки при сбое запуска с 5-шаговым журналом старта";
                     color: Theme.text-main;
                     font-size: 11px;
                     wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: root.android-wifi-only ? "Только Wi-Fi: Да" : "Только Wi-Fi: Нет";
+                        clicked => { root.android-wifi-only = !root.android-wifi-only; }
+                    }
+                    ActionButton {
+                        text: root.android-charging-only ? "На зарядке: Да" : "На зарядке: Нет";
+                        clicked => { root.android-charging-only = !root.android-charging-only; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: root.show-bottom-nav ? "Нижняя панель: Показ" : "Нижняя панель: Скрыта";
+                        clicked => { root.toggle-bottom-nav(); }
+                    }
+                    ActionButton {
+                        text: root.status-bar-pos == 0 ? "Статус-бар: Снизу" : (root.status-bar-pos == 1 ? "Статус-бар: Сверху" : "Статус-бар: Скрыт");
+                        clicked => { root.cycle-status-bar-pos(); }
+                    }
+                }
+                ActionButton {
+                    text: "Проверить диалог ошибки старта";
+                    clicked => { root.preview-startup-error(); }
                 }
             }
         }

@@ -1,6 +1,6 @@
 project: AsrSafe
 version: 1.0.0
-current_stage: stage_2_completed
+current_stage: stage_3_completed
 platform_priority:
   - windows_portable
   - android
@@ -13,27 +13,25 @@ completed:
   - Сгенерированы бренд-иконки «Замок-Блок» (SVG, multi-size Windows .ico, PNG 16..256, Android adaptive XML + 512px PNG)
   - Построен 5-слойный Cargo workspace (core, infra, platform, app, ui) с лимитом <500 строк на файл и без заглушек
   - core/: модели, слияние настроек revision_counter: u64, переносимые якоря путей, state-машины и защита ротации >50%, диагностика и маскирование секретов, планировщик пакетов, парсер AmneziaWG .conf
-  - infra/ (Этап 1): SQLite WAL + миграции + запрет отката схемы + VACUUM INTO + .asrbox.lock, Vault AES-256-GCM + Argon2id, tracing с ротацией и redaction, BottleneckAnalyzer, потоковый архиватор ZIP64+TAR+AES-256 + index.zip + README_RESTORE.txt + manifest.txt, USB sync_all + SHA-256, WebDavTransport, GitHub Releases updater
-  - infra/ (Этап 2): oauth_pkce.rs (RFC 7636 S256), terabox_protocol.rs + terabox.rs (cookie ndus, авто-зеркало, jsToken, квота/листинг/3-этапная загрузка superfile2 + MD5, очистка корзины /api/recycle/clear, проверка лимита 4 ГБ), gdrive.rs (OAuth2 PKCE + Общая папка, Resumable Upload API v3), dropbox.rs (API v2 upload_session), explorer.rs (парсинг manifest.txt, поиск по index.zip, безопасное восстановление в *_Restored_YYYY-MM-DD с проверкой SHA-256 и защитой от перезаписи/path traversal), расширенный updater.rs (выбор ассета ОС, скачивание, бэкап UserData/ без .tmp_chunks/, Windows .cmd самозамены portable .exe)
-  - platform/: Windows portable UserData/, Named Mutex, crash.log, Wake Lock, детектор полноэкранных игр, одноразовое питание, автозапуск HKCU\Run (--minimized, выкл. по умолчанию) с самовосстановлением пути при старте; Android каталоги/ограничения/журнал старта; fallback для Linux/macOS/iOS
-  - app/ + ui/: 5-шаговый старт, мост Tokio ↔ Slint, Windows 11 Fluent UI (5 разделов, адаптация 1140/540/390px), чипы провайдеров и безопасное восстановление в tab_explorer.slint, Wake Lock / Rotation Guard >50% / одноразовое питание Windows в tab_queue.slint, кнопка бэкапа UserData в tab_diag.slint, тумблер автозапуска Windows в tab_platform.slint
-  - CI/CD: .github/workflows/ci.yml (fmt, clippy, cargo-nextest, rust-cache, paths-ignore для *.md) и .github/workflows/release.yml (x86_64-pc-windows-msvc portable .exe + SHA-256)
-  - Зависимости: добавлена md-5 = "0.10" (pure-Rust MD5 для чанков TeraBox superfile2; обоснование в DECISIONS.md ADR-009)
+  - infra/ (Этапы 1–2): SQLite WAL + миграции + .asrbox.lock, Vault AES-256-GCM + Argon2id, tracing + redaction, BottleneckAnalyzer, потоковый архиватор ZIP64+TAR+AES-256, USB sync_all + SHA-256, OAuth2 PKCE, WebDAV, TeraBox, Google Drive, Dropbox, explorer.rs, updater.rs (бэкап UserData/ и Windows .cmd самозамена)
+  - infra/ (Этап 3): network/proxy.rs (HTTP/SOCKS5/socks5h ProxyConfig, маскирование пароля, общий build_http_client, подключённый во все 4 CloudTransport), CloudError::Proxy, network/amneziawg.rs (изолированный userspace UDP-менеджер, junk-пакеты Jc/Jmin/Jmax, кадры S1/S2 + H1-H4, loopback-тесты)
+  - platform/ (Этап 3): нативный системный трей Windows (windows_tray.rs, Shell_NotifyIconW, HWND_MESSAGE, меню, NIM_DELETE в Drop) + TrayAction/TrayHandle в common.rs и безопасные заглушки для Android/fallback
+  - app/ + ui/ (Этап 3): ui/mobile_chrome.slint (свайп-меню слева, скрываемая нижняя панель, настраиваемая позиция строки состояния, диалог ошибки старта с 5-шаговым журналом), обновлённые ui/main.slint и ui/tab_platform.slint (блок прокси/AmneziaWG, переключатели Android), трей и show_startup_error_dialog в app/src/main.rs, коллбэки прокси в app/src/ui_bridge.rs
+  - Фичи зависимостей: добавлены "socks" в reqwest 0.12 и "net" в tokio 1.42 (ADR-011; новых крейтов верхнего уровня нет)
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_first_github_push: true
   web_preview_status: passed
-  rust_files_scanned: 49
-  max_file_lines: 426
+  rust_files_scanned: 54
+  max_file_lines: 434
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 
 next_step:
-  stage: stage_3_network_and_android
+  stage: stage_4_ci_verification_and_android_packaging
   actions:
-    - Отправить репозиторий на GitHub и проверить зелёный прогон CI (windows-latest + ubuntu-latest) + живые интеграционные тесты TeraBox/GDrive/Dropbox
-    - Подключить HTTP/SOCKS5 прокси в HTTP-клиентах CloudTransport
-    - Реализовать изолированный userspace-туннель AmneziaWG на базе парсера .conf
-    - Добавить системный трей Windows (Shell_NotifyIconW)
-    - Довести мобильную адаптацию Android UI (выдвижное меню свайпом слева, скрываемая нижняя панель, настраиваемая строка состояния, диалог ошибки старта с 5-шаговым журналом)
+    - Отправить репозиторий на GitHub и проверить зелёный прогон CI (ubuntu-latest + windows-latest) и сборку portable .exe
+    - Провести живые интеграционные тесты WebDAV / TeraBox / Google Drive / Dropbox (в т.ч. через HTTP/SOCKS5h прокси)
+    - Реализовать полный криптообмен AmneziaWG (Noise_IKpsk2 + ChaCha20-Poly1305) поверх AwgTunnelManager при необходимости встроенного VPN
+    - Настроить workflow сборки Android APK (aarch64-linux-android) и подключить Foreground Service / WakeLock JNI
