@@ -20,8 +20,8 @@ use windows_sys::Win32::System::Threading::{
     CreateMutexW, GetCurrentProcess, GetProcessHandleCount,
 };
 use windows_sys::Win32::UI::Shell::{
-    SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY,
-    QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY, QUNS_PRESENTATION_MODE,
+    QUNS_RUNNING_D3D_FULL_SCREEN,
 };
 
 use crate::common::{PlatformCapabilities, PlatformPaths, PowerAction, UsbDeviceInfo};
@@ -195,7 +195,9 @@ pub fn set_autostart_enabled(enabled: bool) -> Result<(), String> {
             &mut hkey,
         );
         if status != ERROR_SUCCESS {
-            return Err(format!("Не удалось открыть ключ автозапуска (код {status})"));
+            return Err(format!(
+                "Не удалось открыть ключ автозапуска (код {status})"
+            ));
         }
 
         let result = if enabled {
@@ -293,7 +295,8 @@ where
     crate::windows_tray::spawn_tray(tooltip, on_action)
 }
 
-pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError>
+{
     crate::windows_mtp::list_mtp_devices()
 }
 

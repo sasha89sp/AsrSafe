@@ -87,7 +87,8 @@ where
     Err("Системный трей Shell_NotifyIconW доступен только в Windows Portable".to_string())
 }
 
-pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError>
+{
     Ok(Vec::new())
 }
 

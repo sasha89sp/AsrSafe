@@ -87,7 +87,8 @@ where
     Err("Системный трей Windows недоступен на Android".to_string())
 }
 
-pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError>
+{
     Ok(Vec::new())
 }
 
@@ -115,13 +116,15 @@ pub fn open_android_phone_source(
     let paths = resolve_paths();
     let health = read_device_health().unwrap_or_default();
     let sdcard = PathBuf::from("/sdcard");
-    Ok(Box::new(crate::android_phone_source::AndroidPhoneSource::new(
-        paths.data_dir,
-        sdcard,
-        include_obb,
-        health.has_root,
-        health.android_sdk,
-    )))
+    Ok(Box::new(
+        crate::android_phone_source::AndroidPhoneSource::new(
+            paths.data_dir,
+            sdcard,
+            include_obb,
+            health.has_root,
+            health.android_sdk,
+        ),
+    ))
 }
 
 fn count_proc_fds() -> u64 {

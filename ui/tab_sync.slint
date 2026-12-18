@@ -20,7 +20,7 @@ component InputField inherits Rectangle {
         text <=> root.text;
         color: Theme.text-main;
         font-size: 11px;
-        input-type: root.is-password ? password : text;
+        input-type: root.is-password ? InputType.password : InputType.text;
         vertical-alignment: center;
     }
 }
@@ -75,7 +75,7 @@ export component TabSync inherits Flickable {
     callback phone-dry-run();
     callback phone-run();
 
-    viewport-height: content.preferred-height;
+    content-height: content.preferred-height;
 
     content := VerticalLayout {
         padding: 14px;

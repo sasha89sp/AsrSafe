@@ -40,9 +40,7 @@ impl ComGuard {
     fn init_mta() -> Self {
         let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         // S_OK (0) или S_FALSE (1) требуют парного CoUninitialize.
-        Self {
-            uninit: hr.is_ok(),
-        }
+        Self { uninit: hr.is_ok() }
     }
 }
 
@@ -169,8 +167,11 @@ impl Read for MtpStreamReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut read_bytes: u32 = 0;
         let hr = unsafe {
-            self.stream
-                .Read(buf.as_mut_ptr() as *mut _, buf.len() as u32, Some(&mut read_bytes))
+            self.stream.Read(
+                buf.as_mut_ptr() as *mut _,
+                buf.len() as u32,
+                Some(&mut read_bytes),
+            )
         };
         if hr.is_err() {
             return Err(io::Error::new(
@@ -292,10 +293,19 @@ impl MtpBackupSource {
 
                     if is_dir {
                         self.walk_folder(
-                            content, props, keys, &obj_id, &rel, depth + 1, out, id_map,
+                            content,
+                            props,
+                            keys,
+                            &obj_id,
+                            &rel,
+                            depth + 1,
+                            out,
+                            id_map,
                         )?;
                     } else if !rel.is_empty() {
-                        let size_bytes = vals.GetUnsignedLargeIntegerValue(&WPD_OBJECT_SIZE).unwrap_or(0);
+                        let size_bytes = vals
+                            .GetUnsignedLargeIntegerValue(&WPD_OBJECT_SIZE)
+                            .unwrap_or(0);
                         let mtime_unix = vals
                             .GetFloatValue(&WPD_OBJECT_DATE_MODIFIED)
                             .map(ole_date_to_unix)
@@ -343,7 +353,14 @@ impl BackupSource for MtpBackupSource {
         let mut entries = Vec::new();
         let mut id_map = HashMap::new();
         self.walk_folder(
-            &content, &props, &keys, &root_id, "", 0, &mut entries, &mut id_map,
+            &content,
+            &props,
+            &keys,
+            &root_id,
+            "",
+            0,
+            &mut entries,
+            &mut id_map,
         )?;
         if entries.is_empty() && id_map.is_empty() {
             return Err(BackupSourceError::DeviceLockedOrChargeOnly);

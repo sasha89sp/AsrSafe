@@ -31,7 +31,10 @@ pub struct UsbWriteResult {
 }
 
 /// Проверяет, что смонтированный путь действительно принадлежит целевой флешке.
-pub fn verify_usb_marker(mount_path: &Path, matcher: &UsbTargetMatcher) -> Result<PathBuf, UsbError> {
+pub fn verify_usb_marker(
+    mount_path: &Path,
+    matcher: &UsbTargetMatcher,
+) -> Result<PathBuf, UsbError> {
     let marker_path = mount_path.join(&matcher.marker_file);
     if !marker_path.is_file() {
         return Err(UsbError::MissingMarker(marker_path.display().to_string()));

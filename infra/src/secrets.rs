@@ -95,8 +95,12 @@ impl SecretsVault {
     pub fn load_encrypted(path: &Path, master_password: &str) -> Result<Self, VaultError> {
         let raw = std::fs::read(path)?;
         let envelope: EncryptedEnvelope = serde_json::from_slice(&raw)?;
-        let salt = B64.decode(envelope.salt_b64).map_err(|_| VaultError::Crypto)?;
-        let nonce_bytes = B64.decode(envelope.nonce_b64).map_err(|_| VaultError::Crypto)?;
+        let salt = B64
+            .decode(envelope.salt_b64)
+            .map_err(|_| VaultError::Crypto)?;
+        let nonce_bytes = B64
+            .decode(envelope.nonce_b64)
+            .map_err(|_| VaultError::Crypto)?;
         let ciphertext = B64
             .decode(envelope.ciphertext_b64)
             .map_err(|_| VaultError::Crypto)?;
@@ -164,7 +168,9 @@ mod tests {
 
         let mut vault = SecretsVault::new();
         vault.set("terabox.ndus", "secret_cookie_value");
-        vault.save_encrypted(&path, "MasterPass2026!").expect("save");
+        vault
+            .save_encrypted(&path, "MasterPass2026!")
+            .expect("save");
 
         let loaded = SecretsVault::load_encrypted(&path, "MasterPass2026!").expect("load");
         assert_eq!(loaded.get("terabox.ndus"), Some("secret_cookie_value"));

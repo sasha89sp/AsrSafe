@@ -85,12 +85,17 @@ fn sha256_file_hex(path: &Path) -> io::Result<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-fn send_json<T: Serialize, S: Read + Write>(ch: &mut LanCipherChannel<S>, msg: &T) -> io::Result<()> {
+fn send_json<T: Serialize, S: Read + Write>(
+    ch: &mut LanCipherChannel<S>,
+    msg: &T,
+) -> io::Result<()> {
     let bytes = serde_json::to_vec(msg).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     ch.write_frame(&bytes)
 }
 
-fn recv_json<T: for<'de> Deserialize<'de>, S: Read + Write>(ch: &mut LanCipherChannel<S>) -> io::Result<T> {
+fn recv_json<T: for<'de> Deserialize<'de>, S: Read + Write>(
+    ch: &mut LanCipherChannel<S>,
+) -> io::Result<T> {
     let bytes = ch.read_frame()?;
     serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
@@ -165,7 +170,10 @@ fn handle_receiver_session<S: Read + Write>(
                 loop {
                     let frame = ch.read_frame()?;
                     let Some((&tag, body)) = frame.split_first() else {
-                        return Err(io::Error::new(io::ErrorKind::InvalidData, "Пустой кадр данных"));
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "Пустой кадр данных",
+                        ));
                     };
                     if tag == TAG_DATA {
                         part_file.write_all(body)?;
@@ -173,7 +181,10 @@ fn handle_receiver_session<S: Read + Write>(
                     } else if tag == TAG_EOF {
                         break;
                     } else {
-                        return Err(io::Error::new(io::ErrorKind::InvalidData, "Неизвестный тег кадра"));
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "Неизвестный тег кадра",
+                        ));
                     }
                 }
                 part_file.flush()?;
@@ -186,7 +197,8 @@ fn handle_receiver_session<S: Read + Write>(
                     send_json(
                         &mut ch,
                         &LanResponse::Error {
-                            message: "Контрольная сумма SHA-256 не совпала — временный файл удалён".to_string(),
+                            message: "Контрольная сумма SHA-256 не совпала — временный файл удалён"
+                                .to_string(),
                         },
                     )?;
                     continue;
@@ -255,7 +267,9 @@ impl LanReceiverHandle {
 
     pub fn wait_result(mut self) -> io::Result<LanTransferSummary> {
         match self.join.take() {
-            Some(h) => h.join().map_err(|_| io::Error::other("Поток LAN-сервера завершился паникой"))?,
+            Some(h) => h
+                .join()
+                .map_err(|_| io::Error::other("Поток LAN-сервера завершился паникой"))?,
             None => Ok(LanTransferSummary::default()),
         }
     }

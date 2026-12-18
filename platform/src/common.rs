@@ -185,7 +185,11 @@ impl DeviceHealthState {
 
     pub fn summary_ru(&self) -> String {
         let charge = if self.is_charging { "⚡" } else { "" };
-        let net = if self.is_wifi { "Wi-Fi" } else { "Мобильная" };
+        let net = if self.is_wifi {
+            "Wi-Fi"
+        } else {
+            "Мобильная"
+        };
         let perms = format!(
             "права: медиа={}, конт={}, SMS={}, звонки={}",
             yes_no(self.perm_media),
@@ -201,7 +205,11 @@ impl DeviceHealthState {
 }
 
 fn yes_no(v: bool) -> &'static str {
-    if v { "✓" } else { "—" }
+    if v {
+        "✓"
+    } else {
+        "—"
+    }
 }
 
 #[cfg(test)]
@@ -228,4 +236,3 @@ mod tests {
         assert!(h.evaluate_guards(true, false).is_err());
     }
 }
-

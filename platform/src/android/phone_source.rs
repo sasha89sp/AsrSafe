@@ -49,7 +49,13 @@ fn is_cache_segment(rel: &str) -> bool {
     lower.split('/').any(|seg| {
         matches!(
             seg,
-            "cache" | "caches" | "thumbnails" | ".thumbnails" | "stickers_cache" | "telegram cache" | "tmp"
+            "cache"
+                | "caches"
+                | "thumbnails"
+                | ".thumbnails"
+                | "stickers_cache"
+                | "telegram cache"
+                | "tmp"
         )
     })
 }
@@ -117,7 +123,13 @@ pub struct AndroidPhoneSource {
 }
 
 impl AndroidPhoneSource {
-    pub fn new(data_dir: PathBuf, storage_root: PathBuf, include_obb: bool, has_root: bool, sdk: u32) -> Self {
+    pub fn new(
+        data_dir: PathBuf,
+        storage_root: PathBuf,
+        include_obb: bool,
+        has_root: bool,
+        sdk: u32,
+    ) -> Self {
         Self {
             source_id: format!("android-local-{sdk}"),
             data_dir,
@@ -132,7 +144,9 @@ impl AndroidPhoneSource {
         if norm.is_empty()
             || norm.starts_with('/')
             || norm.contains(':')
-            || norm.split('/').any(|s| s.is_empty() || s == "." || s == "..")
+            || norm
+                .split('/')
+                .any(|s| s.is_empty() || s == "." || s == "..")
         {
             return Err(BackupSourceError::NotFound(norm));
         }
@@ -157,7 +171,13 @@ impl BackupSource for AndroidPhoneSource {
         let mut out = Vec::new();
         let exports_dir = bridge_dir(&self.data_dir).join(EXPORTS_DIR_NAME);
         if exports_dir.is_dir() {
-            walk_dir_limited(&exports_dir, "_exports", PhoneCategory::ContactsVcf, 2, &mut out);
+            walk_dir_limited(
+                &exports_dir,
+                "_exports",
+                PhoneCategory::ContactsVcf,
+                2,
+                &mut out,
+            );
         }
 
         let roots: &[(&str, PhoneCategory)] = &[
@@ -166,7 +186,10 @@ impl BackupSource for AndroidPhoneSource {
             ("Movies", PhoneCategory::PhotosVideo),
             ("Documents", PhoneCategory::DocumentsDownloads),
             ("Download", PhoneCategory::DocumentsDownloads),
-            ("Android/media/org.telegram.messenger", PhoneCategory::MessengerMedia),
+            (
+                "Android/media/org.telegram.messenger",
+                PhoneCategory::MessengerMedia,
+            ),
             ("Android/media/com.whatsapp", PhoneCategory::MessengerMedia),
         ];
         for (rel, cat) in roots {
@@ -213,9 +236,15 @@ mod tests {
 
         let src = AndroidPhoneSource::new(data_dir.clone(), sdcard, false, false, 34);
         let entries = src.list_entries().expect("list");
-        assert!(entries.iter().any(|e| e.relative_path == "_exports/contacts.vcf"));
-        assert!(entries.iter().any(|e| e.relative_path == "DCIM/Camera/a.jpg"));
-        assert!(!entries.iter().any(|e| e.relative_path.contains(".thumbnails")));
+        assert!(entries
+            .iter()
+            .any(|e| e.relative_path == "_exports/contacts.vcf"));
+        assert!(entries
+            .iter()
+            .any(|e| e.relative_path == "DCIM/Camera/a.jpg"));
+        assert!(!entries
+            .iter()
+            .any(|e| e.relative_path.contains(".thumbnails")));
 
         let mut buf = Vec::new();
         src.open_read("_exports/contacts.vcf")

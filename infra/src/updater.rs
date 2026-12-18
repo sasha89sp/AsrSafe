@@ -164,7 +164,8 @@ pub fn backup_userdata_dir(
         .filter(|c| !c.relative_path.starts_with(".tmp_chunks/"))
         .map(|c| c.relative_path)
         .collect();
-    let res = super::archiver::pack_streaming_batch(data_dir, &rel_files, backup_zip_path, None, true)?;
+    let res =
+        super::archiver::pack_streaming_batch(data_dir, &rel_files, backup_zip_path, None, true)?;
     Ok(res)
 }
 
