@@ -1,5 +1,10 @@
 //! Единый контракт облачного транспорта `CloudTransport`.
 
+pub mod dropbox;
+pub mod gdrive;
+pub mod oauth_pkce;
+pub mod terabox;
+pub mod terabox_protocol;
 pub mod webdav;
 
 use std::future::Future;

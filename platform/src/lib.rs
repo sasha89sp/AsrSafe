@@ -19,8 +19,9 @@ use chrono::Utc;
 
 pub use common::{PlatformCapabilities, PlatformPaths, PowerAction, UsbDeviceInfo};
 pub use impl_os::{
-    acquire_single_instance, capabilities, execute_power_action, is_fullscreen_game_active,
-    process_handle_count, resolve_paths, scan_usb_targets, set_wake_lock, SingleInstanceGuard,
+    acquire_single_instance, capabilities, execute_power_action, heal_autostart_path_if_enabled,
+    is_fullscreen_game_active, process_handle_count, resolve_paths, scan_usb_targets,
+    set_autostart_enabled, set_wake_lock, SingleInstanceGuard,
 };
 
 /// Устанавливает глобальный `panic_hook`, который записывает стек и сообщение паники

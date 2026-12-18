@@ -15,3 +15,13 @@
 - Реализован парсер и валидатор конфигурации `AmneziaWG .conf` (`Jc`, `Jmin`, `Jmax`, `S1`, `S2`, `H1–H4`).
 - Создан адаптивный Windows 11 Fluent UI на Slint (5 вкладок, 1140px / 540px / Android 390px, строгое разделение настроек ОС).
 - Настроены ускоренные workflow GitHub Actions (`ci.yml` с `cargo-nextest` и `rust-cache`, `release.yml` для `x86_64-pc-windows-msvc` portable `.exe` + SHA-256).
+
+### Добавлено (Этап 2 — Облака, Проводник и Автообновление)
+- Добавлен общий генератор OAuth 2.0 PKCE (`RFC 7636`, `S256`) в `infra/src/cloud/oauth_pkce.rs`.
+- Реализован `TeraBoxTransport`: cookie `ndus`, автоопределение зеркала `base_host`, автоизвлечение `jsToken` из `/main`, 3-этапная загрузка (`locateupload` → `precreate` → `superfile2` 4 МБ с MD5 → `create`), лимит 4 ГБ, очистка 10-дневной корзины (`/api/recycle/clear`), обработка `errno -6`, `111`, `-8`, `9013`/`9019`.
+- Реализован `GoogleDriveTransport` (2 режима: OAuth 2.0 PKCE и общая папка `folder_id` с `supportsAllDrives=true`, Resumable Upload API v3).
+- Реализован `DropboxTransport` (API v2 `upload_session`, `list_folder`, `download`, `delete_v2`, `get_space_usage`, `create_folder_v2`).
+- Реализован модуль `infra/src/explorer.rs`: поиск по зашифрованному `index.zip`, сверка SHA-256 по `manifest.txt`, безопасное восстановление по умолчанию в `*_Restored_YYYY-MM-DD` с явным подтверждением перезаписи и опцией удалений из `INC`.
+- Расширен `infra/src/updater.rs`: подбор ассета под ОС (`.exe`/`.apk`/`.AppImage`/`.dmg`), скачивание, автобэкап `UserData/` перед обновлением и генерация скрипта самозамены Windows portable `.exe`.
+- Добавлен автозапуск Windows (`HKCU\...\Run --minimized`, выключен по умолчанию) с автопочинкой пути при переносе `.exe`.
+- Обновлены вкладки Slint (`TabExplorer`, `TabQueue`, `TabDiag`, `TabPlatform`) и `ui_bridge.rs` (Wake Lock, защита ротации `>50%`, одноразовый сон/гибернация/выкл, очистка корзины TeraBox, безопасное восстановление, автобэкап `UserData/`).

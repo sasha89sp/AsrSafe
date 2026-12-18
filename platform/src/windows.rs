@@ -162,3 +162,127 @@ pub fn scan_usb_targets(marker_file: &str) -> Vec<UsbDeviceInfo> {
     }
     found
 }
+
+const RUN_KEY_PATH: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const RUN_VALUE_NAME: &str = "AsrSafe";
+
+fn to_wide_null(s: &str) -> Vec<u16> {
+    OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+/// Включает или выключает автозапуск AsrSafe в `HKCU\...\Run` со стартом `--minimized`.
+/// По умолчанию выключен. При переносе `.exe` обновляет путь автоматически.
+pub fn set_autostart_enabled(enabled: bool) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+        KEY_SET_VALUE, REG_SZ,
+    };
+
+    let subkey = to_wide_null(RUN_KEY_PATH);
+    let value_name = to_wide_null(RUN_VALUE_NAME);
+    let mut hkey: HKEY = std::ptr::null_mut();
+
+    unsafe {
+        let status = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut hkey,
+        );
+        if status != ERROR_SUCCESS {
+            return Err(format!("Не удалось открыть ключ автозапуска (код {status})"));
+        }
+
+        let result = if enabled {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let cmd = format!("\"{}\" --minimized", exe.display());
+            let data = to_wide_null(&cmd);
+            let byte_len = (data.len() * std::mem::size_of::<u16>()) as u32;
+            let set_status = RegSetValueExW(
+                hkey,
+                value_name.as_ptr(),
+                0,
+                REG_SZ,
+                data.as_ptr() as *const u8,
+                byte_len,
+            );
+            if set_status == ERROR_SUCCESS {
+                Ok(())
+            } else {
+                Err(format!("Не удалось записать автозапуск (код {set_status})"))
+            }
+        } else {
+            let del_status = RegDeleteValueW(hkey, value_name.as_ptr());
+            if del_status == ERROR_SUCCESS || del_status == 2 {
+                Ok(())
+            } else {
+                Err(format!("Не удалось удалить автозапуск (код {del_status})"))
+            }
+        };
+
+        RegCloseKey(hkey);
+        result
+    }
+}
+
+/// Читает текущую команду автозапуска и при переносе `.exe` чинит путь.
+pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+    };
+
+    let subkey = to_wide_null(RUN_KEY_PATH);
+    let value_name = to_wide_null(RUN_VALUE_NAME);
+    let mut hkey: HKEY = std::ptr::null_mut();
+    let mut existing = String::new();
+
+    unsafe {
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_QUERY_VALUE,
+            &mut hkey,
+        ) != ERROR_SUCCESS
+        {
+            return Ok(false);
+        }
+
+        let mut buf_bytes = [0u8; 1024];
+        let mut buf_len = buf_bytes.len() as u32;
+        let status = RegQueryValueExW(
+            hkey,
+            value_name.as_ptr(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            buf_bytes.as_mut_ptr(),
+            &mut buf_len,
+        );
+        RegCloseKey(hkey);
+        if status != ERROR_SUCCESS {
+            return Ok(false);
+        }
+
+        let u16_slice: Vec<u16> = buf_bytes[..buf_len as usize]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .take_while(|&v| v != 0)
+            .collect();
+        existing.push_str(&String::from_utf16_lossy(&u16_slice));
+    }
+
+    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let expected = format!("\"{}\" --minimized", current_exe.display());
+    if existing != expected {
+        set_autostart_enabled(true)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+

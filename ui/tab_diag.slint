@@ -20,6 +20,7 @@ export component TabDiag inherits Flickable {
     callback run-selftest-sqlite();
     callback copy-redacted-log();
     callback check-updates();
+    callback backup-userdata();
 
     viewport-height: content.preferred-height;
 
@@ -155,9 +156,16 @@ export component TabDiag inherits Flickable {
                         font-size: 10px;
                         font-weight: 700;
                     }
-                    ActionButton {
-                        text: "Проверить обновления";
-                        clicked => { root.check-updates(); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ActionButton {
+                            text: "Бэкап UserData";
+                            clicked => { root.backup-userdata(); }
+                        }
+                        ActionButton {
+                            text: "Проверить обновления";
+                            clicked => { root.check-updates(); }
+                        }
                     }
                 }
                 Text {

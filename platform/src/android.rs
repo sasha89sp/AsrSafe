@@ -54,6 +54,14 @@ pub fn scan_usb_targets(_marker_file: &str) -> Vec<UsbDeviceInfo> {
     Vec::new()
 }
 
+pub fn set_autostart_enabled(_enabled: bool) -> Result<(), String> {
+    Err("Автозапуск Windows недоступен на Android".to_string())
+}
+
+pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
+    Ok(false)
+}
+
 fn count_proc_fds() -> u64 {
     std::fs::read_dir("/proc/self/fd")
         .map(|it| it.count() as u64)

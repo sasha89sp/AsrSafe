@@ -11,6 +11,8 @@ export component TabPlatform inherits Flickable {
     in property <string> startup-log: "";
     callback toggle-theme();
     callback export-memo();
+    callback toggle-autostart();
+    in-out property <bool> autostart-enabled: false;
 
     viewport-height: content.preferred-height;
 
@@ -64,6 +66,10 @@ export component TabPlatform inherits Flickable {
                 }
                 HorizontalLayout {
                     spacing: 8px;
+                    ActionButton {
+                        text: root.autostart-enabled ? "Автозапуск: Включён (--minimized)" : "Автозапуск: Выключен";
+                        clicked => { root.toggle-autostart(); }
+                    }
                     ActionButton {
                         text: "Экспорт памятки паролей";
                         clicked => { root.export-memo(); }

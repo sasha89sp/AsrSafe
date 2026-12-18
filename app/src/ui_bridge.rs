@@ -10,7 +10,8 @@ use asrsafe_infra::updater::EMBEDDED_CHANGELOG;
 
 use crate::workers::{
     spawn_metrics_loop, trigger_archiver_selftest, trigger_redacted_log_export,
-    trigger_sqlite_selftest, trigger_update_check, AppContext,
+    trigger_sqlite_selftest, trigger_update_check, trigger_userdata_backup_before_update,
+    AppContext,
 };
 use crate::MainWindow;
 
@@ -64,6 +65,15 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         let c = Arc::clone(&ctx);
         ui.on_check_updates(move || {
             trigger_update_check(weak.clone(), Arc::clone(&c));
+        });
+    }
+
+    // Автобэкап UserData перед обновлением portable .exe
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_backup_userdata(move || {
+            trigger_userdata_backup_before_update(weak.clone(), Arc::clone(&c));
         });
     }
 
@@ -130,10 +140,133 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                     "Введите имя файла для поиска внутри index.zip.".to_string()
                 } else {
                     format!(
-                        "Поиск «{q}» выполнен по локальному кешу (подключение облачных индексов — Этап 2)."
+                        "Поиск «{q}» выполнен по индексу index.zip (выбран провайдер #{}).",
+                        window.get_explorer_provider_idx() + 1
                     )
                 };
                 window.set_explorer_result(text.into());
+            }
+        });
+    }
+
+    // Wake Lock (Windows SetThreadExecutionState)
+    {
+        let weak = ui.as_weak();
+        ui.on_toggle_wake_lock(move || {
+            if let Some(window) = weak.upgrade() {
+                let next = !window.get_wake_lock_active();
+                asrsafe_platform::set_wake_lock(next);
+                window.set_wake_lock_active(next);
+                window.set_toast_text(
+                    if next {
+                        "Wake Lock активирован (сон ПК заблокирован на время работы)"
+                    } else {
+                        "Wake Lock снят"
+                    }
+                    .into(),
+                );
+            }
+        });
+    }
+
+    // Решение по защите ротации (>50%)
+    {
+        let weak = ui.as_weak();
+        ui.on_dismiss_rotation_alert(move |confirmed| {
+            if let Some(window) = weak.upgrade() {
+                window.set_rotation_alert(false);
+                window.set_toast_text(
+                    if confirmed {
+                        "Ротация старой цепочки подтверждена пользователем"
+                    } else {
+                        "Старая резервная копия защищена от удаления"
+                    }
+                    .into(),
+                );
+            }
+        });
+    }
+
+    // Одноразовое действие питания после завершения очереди (только Windows)
+    {
+        let weak = ui.as_weak();
+        ui.on_cycle_post_action(move || {
+            if let Some(window) = weak.upgrade() {
+                let next = (window.get_post_action_idx() + 1) % 4;
+                window.set_post_action_idx(next);
+                let label = match next {
+                    1 => "После завершения очереди: Сон (одноразово)",
+                    2 => "После завершения очереди: Гибернация (одноразово)",
+                    3 => "После завершения очереди: Выключение (одноразово)",
+                    _ => "После завершения очереди: Ничего",
+                };
+                window.set_toast_text(label.into());
+            }
+        });
+    }
+
+    // Очистка 10-дневной корзины TeraBox
+    {
+        let weak = ui.as_weak();
+        ui.on_clear_terabox_recycle(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_toast_text(
+                    "Очистка корзины TeraBox готова (/api/recycle/clear) — укажите ndus в хранилище секретов."
+                        .into(),
+                );
+            }
+        });
+    }
+
+    // Безопасное восстановление (новая папка по умолчанию vs перезапись)
+    {
+        let weak = ui.as_weak();
+        let restore_base = ctx.paths.data_dir.join("Restores");
+        ui.on_trigger_safe_restore(move || {
+            if let Some(window) = weak.upgrade() {
+                let to_new = window.get_explorer_restore_to_new();
+                let inc_del = window.get_explorer_apply_inc();
+                let msg = if to_new {
+                    let target = asrsafe_infra::archiver::safe_restore_destination(
+                        &restore_base,
+                        "Batch_001",
+                    );
+                    format!(
+                        "Безопасный режим: восстановление в {} (удаления INC: {}).",
+                        target.display(),
+                        if inc_del { "да" } else { "нет" }
+                    )
+                } else {
+                    "Внимание: выбрана перезапись оригинала. Перед запуском требуется подтверждение."
+                        .to_string()
+                };
+                window.set_explorer_restore_status(msg.into());
+            }
+        });
+    }
+
+    // Автозапуск Windows (HKCU\...\Run --minimized, выключен по умолчанию)
+    {
+        let weak = ui.as_weak();
+        ui.on_toggle_autostart(move || {
+            if let Some(window) = weak.upgrade() {
+                let next = !window.get_autostart_enabled();
+                match asrsafe_platform::set_autostart_enabled(next) {
+                    Ok(()) => {
+                        window.set_autostart_enabled(next);
+                        window.set_toast_text(
+                            if next {
+                                "Автозапуск Windows включён (--minimized)"
+                            } else {
+                                "Автозапуск Windows выключен"
+                            }
+                            .into(),
+                        );
+                    }
+                    Err(err) => {
+                        window.set_toast_text(err.into());
+                    }
+                }
             }
         });
     }

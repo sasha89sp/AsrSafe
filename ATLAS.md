@@ -58,10 +58,16 @@
 │       │   ├── index_meta.rs       # index.zip, README_RESTORE.txt, manifest.txt
 │       │   └── scanner.rs          # Сканер файлов, исключения, \\?\, retry блокировок
 │       ├── usb.rs                  # Проверка USB (.asrbox_target), sync_all, SHA-256
+│       ├── explorer.rs             # Поиск по index.zip, manifest.txt, безопасное восстановление
 │       ├── cloud/
 │       │   ├── mod.rs              # CloudTransport trait, ошибки, QuotaInfo, Entry
-│       │   └── webdav.rs           # WebDavTransport (PROPFIND/MKCOL/PUT/GET/DELETE)
-│       └── updater.rs              # GitHub Releases API, SemVer, SHA-256, CHANGELOG
+│       │   ├── oauth_pkce.rs       # OAuth 2.0 PKCE (RFC 7636 S256)
+│       │   ├── webdav.rs           # WebDavTransport (PROPFIND/MKCOL/PUT/GET/DELETE)
+│       │   ├── terabox.rs          # TeraBoxTransport (ndus, jsToken, 3-этапная, корзина)
+│       │   ├── terabox_protocol.rs # DTO, errno, jsToken парсер, multipart-билдер
+│       │   ├── gdrive.rs           # GoogleDriveTransport (OAuth2 + Shared Folder, v3 resumable)
+│       │   └── dropbox.rs          # DropboxTransport (API v2 upload_session)
+│       └── updater.rs              # GitHub Releases, SemVer, SHA-256, UserData backup, self-replace
 │
 ├── platform/                       # Слой 3: Единственный ОС-зависимый слой
 │   ├── Cargo.toml

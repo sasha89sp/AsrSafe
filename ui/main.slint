@@ -86,16 +86,31 @@ export component MainWindow inherits Window {
     in property <string> queue-done-text: "0 / 0";
     in-out property <string> explorer-search: "";
     in property <string> explorer-result: "Введите имя файла для поиска внутри index.zip.";
+    in-out property <int> explorer-provider-idx: 0;
+    in-out property <bool> explorer-restore-to-new: true;
+    in-out property <bool> explorer-apply-inc: true;
+    in property <string> explorer-restore-status: "Восстановление по умолчанию создаёт новую папку *_Restored_YYYY-MM-DD.";
+    in-out property <bool> wake-lock-active: false;
+    in-out property <bool> rotation-alert: false;
+    in-out property <int> post-action-idx: 0;
+    in-out property <bool> autostart-enabled: false;
 
     callback run-selftest-archiver();
     callback run-selftest-sqlite();
     callback copy-redacted-log();
     callback check-updates();
+    callback backup-userdata();
     callback check-usb();
     callback export-memo();
     callback start-queue();
     callback cancel-queue();
     callback search-index(string);
+    callback toggle-wake-lock();
+    callback dismiss-rotation-alert(bool);
+    callback cycle-post-action();
+    callback clear-terabox-recycle();
+    callback trigger-safe-restore();
+    callback toggle-autostart();
 
     VerticalLayout {
         // Верхняя панель заголовка
@@ -207,6 +222,10 @@ export component MainWindow inherits Window {
                     check-usb-clicked => { root.check-usb(); }
                 }
                 if root.active-tab == 1 : TabQueue {
+                    is-windows: root.is-windows;
+                    wake-lock-active: root.wake-lock-active;
+                    rotation-alert: root.rotation-alert;
+                    post-action-idx <=> root.post-action-idx;
                     stage-text: root.queue-stage-text;
                     progress: root.queue-progress;
                     progress-label: root.queue-progress-label;
@@ -215,11 +234,20 @@ export component MainWindow inherits Window {
                     done-text: root.queue-done-text;
                     start-clicked => { root.start-queue(); }
                     cancel-clicked => { root.cancel-queue(); }
+                    toggle-wake-lock => { root.toggle-wake-lock(); }
+                    dismiss-rotation-alert(ok) => { root.dismiss-rotation-alert(ok); }
+                    cycle-post-action => { root.cycle-post-action(); }
                 }
                 if root.active-tab == 2 : TabExplorer {
+                    provider-idx <=> root.explorer-provider-idx;
                     search-query <=> root.explorer-search;
                     search-result: root.explorer-result;
+                    restore-to-new <=> root.explorer-restore-to-new;
+                    apply-inc-deletions <=> root.explorer-apply-inc;
+                    restore-status: root.explorer-restore-status;
                     search-clicked(q) => { root.search-index(q); }
+                    clear-terabox-recycle => { root.clear-terabox-recycle(); }
+                    trigger-safe-restore => { root.trigger-safe-restore(); }
                 }
                 if root.active-tab == 3 : TabDiag {
                     error-headline: root.error-headline;
@@ -236,6 +264,7 @@ export component MainWindow inherits Window {
                     run-selftest-sqlite => { root.run-selftest-sqlite(); }
                     copy-redacted-log => { root.copy-redacted-log(); }
                     check-updates => { root.check-updates(); }
+                    backup-userdata => { root.backup-userdata(); }
                 }
                 if root.active-tab == 4 : TabPlatform {
                     os-name: root.os-name;
@@ -243,8 +272,10 @@ export component MainWindow inherits Window {
                     is-android: root.is-android;
                     data-dir: root.data-dir;
                     startup-log: root.startup-log;
+                    autostart-enabled <=> root.autostart-enabled;
                     toggle-theme => { Theme.dark-mode = !Theme.dark-mode; }
                     export-memo => { root.export-memo(); }
+                    toggle-autostart => { root.toggle-autostart(); }
                 }
             }
         }

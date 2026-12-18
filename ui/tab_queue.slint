@@ -1,17 +1,26 @@
-// Вкладка 2: Активная очередь.
+// Вкладка 2: Активная очередь (Этап 2: Wake Lock, защита ротации >50%, одноразовый сон).
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, MetricTile, ProgressBarFluent, StatusBadge } from "widgets.slint";
 
 export component TabQueue inherits Flickable {
+    in property <bool> is-windows: true;
+    in property <bool> wake-lock-active: false;
+    in property <bool> rotation-alert: false;
+    in-out property <int> post-action-idx: 0; // 0=Ничего, 1=Сон, 2=Гибернация, 3=Выкл
+
     in property <string> stage-text: "Очередь свободна • Готов к запуску";
     in property <float> progress: 0.0;
     in property <string> progress-label: "0%";
     in property <string> current-batch: "—";
     in property <string> speed-text: "0.0 МБ/с";
     in property <string> done-text: "0 / 0";
+
     callback start-clicked();
     callback cancel-clicked();
+    callback toggle-wake-lock();
+    callback dismiss-rotation-alert(bool);
+    callback cycle-post-action();
 
     viewport-height: content.preferred-height;
 
@@ -20,19 +29,51 @@ export component TabQueue inherits Flickable {
         spacing: 12px;
         alignment: start;
 
-        VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: "Активная очередь";
-                color: Theme.text-main;
-                font-size: 17px;
-                font-weight: 700;
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Активная очередь";
+                    color: Theme.text-main;
+                    font-size: 17px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Независимые пакеты Batch_001..NNN.zip (ZIP64 + AES-256) со скользящим буфером";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
             }
-            Text {
-                text: "Независимые пакеты Batch_001..NNN.zip (ZIP64 + AES-256) со скользящим буфером (макс. 2 тома)";
-                color: Theme.text-muted;
-                font-size: 11px;
-                wrap: word-wrap;
+            if root.wake-lock-active : StatusBadge {
+                text: "Wake Lock активен";
+                bg: Theme.warn-soft;
+                fg: Theme.warn;
+            }
+        }
+
+        if root.rotation-alert : Rectangle {
+            border-radius: 9px;
+            background: Theme.danger-soft;
+            border-width: 1px;
+            border-color: Theme.danger;
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 8px;
+                alignment: space-between;
+                Text {
+                    text: "Защита ротации (>50% изменений): автоудаление старой копии на паузе!";
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    ActionButton { text: "Оставить старую"; clicked => { root.dismiss-rotation-alert(false); } }
+                    ActionButton { text: "Подтвердить"; danger: true; clicked => { root.dismiss-rotation-alert(true); } }
+                }
             }
         }
 
@@ -49,29 +90,19 @@ export component TabQueue inherits Flickable {
                         clicked => { root.start-clicked(); }
                     }
                     ActionButton {
+                        text: root.wake-lock-active ? "Снять Wake Lock" : "Включить Wake Lock";
+                        clicked => { root.toggle-wake-lock(); }
+                    }
+                    ActionButton {
                         text: "✕ Отмена";
                         clicked => { root.cancel-clicked(); }
-                    }
-                    StatusBadge {
-                        text: "USB → Облако: 0 ГБ на SSD";
-                        bg: Theme.success-soft;
-                        fg: Theme.success;
                     }
                 }
 
                 HorizontalLayout {
                     alignment: space-between;
-                    Text {
-                        text: root.stage-text;
-                        color: Theme.text-muted;
-                        font-size: 11px;
-                    }
-                    Text {
-                        text: root.progress-label;
-                        color: Theme.text-main;
-                        font-size: 11px;
-                        font-weight: 700;
-                    }
+                    Text { text: root.stage-text; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.progress-label; color: Theme.text-main; font-size: 11px; font-weight: 700; }
                 }
 
                 ProgressBarFluent { progress: root.progress; }
@@ -81,6 +112,20 @@ export component TabQueue inherits Flickable {
                     MetricTile { horizontal-stretch: 1; label: "ПАКЕТ"; value: root.current-batch; hint: "ZIP64 AES-256"; }
                     MetricTile { horizontal-stretch: 1; label: "СКОРОСТЬ"; value: root.speed-text; hint: "Потоковая запись"; value-color: Theme.accent; }
                     MetricTile { horizontal-stretch: 1; label: "ВЫПОЛНЕНО"; value: root.done-text; hint: "Докачка после сбоя"; value-color: Theme.success; }
+                }
+
+                if root.is-windows : HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "После завершения (одноразово для Windows):";
+                        color: Theme.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                    ActionButton {
+                        text: root.post-action-idx == 0 ? "Ничего" : (root.post-action-idx == 1 ? "Сон" : (root.post-action-idx == 2 ? "Гибернация" : "Выключение"));
+                        clicked => { root.cycle-post-action(); }
+                    }
                 }
             }
         }

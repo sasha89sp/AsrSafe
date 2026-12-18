@@ -50,6 +50,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
+    // Автопочинка пути автозапуска Windows при переносе portable .exe
+    if let Ok(true) = asrsafe_platform::heal_autostart_path_if_enabled() {
+        tracing::info!(target: "asrsafe::app", "Путь автозапуска Windows обновлён после переноса .exe");
+    }
+
     // Шаг 2: SQLite WAL
     let t2 = Instant::now();
     let store = match SqliteStore::open(&paths.db_path) {

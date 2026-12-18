@@ -71,3 +71,11 @@ pub fn execute_power_action(_action: PowerAction) -> Result<(), String> {
 pub fn scan_usb_targets(_marker_file: &str) -> Vec<UsbDeviceInfo> {
     Vec::new()
 }
+
+pub fn set_autostart_enabled(_enabled: bool) -> Result<(), String> {
+    Err("Автозапуск через реестр доступен только в Windows Portable".to_string())
+}
+
+pub fn heal_autostart_path_if_enabled() -> Result<bool, String> {
+    Ok(false)
+}

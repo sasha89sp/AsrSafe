@@ -1,12 +1,19 @@
-// Вкладка 3: Проводник облака и USB.
+// Вкладка 3: Проводник облака и USB (Этап 2: провайдеры, index.zip, безопасное восстановление).
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
 
 export component TabExplorer inherits Flickable {
+    in-out property <int> provider-idx: 0; // 0=TeraBox, 1=WebDAV, 2=GDrive, 3=Dropbox, 4=USB
     in-out property <string> search-query: "";
     in property <string> search-result: "Введите имя файла для поиска внутри зашифрованного index.zip.";
+    in-out property <bool> restore-to-new: true;
+    in-out property <bool> apply-inc-deletions: true;
+    in property <string> restore-status: "Восстановление по умолчанию создаёт новую папку *_Restored_YYYY-MM-DD.";
+
     callback search-clicked(string);
+    callback clear-terabox-recycle();
+    callback trigger-safe-restore();
 
     viewport-height: content.preferred-height;
 
@@ -24,13 +31,44 @@ export component TabExplorer inherits Flickable {
                 font-weight: 700;
             }
             Text {
-                text: "Поиск файла внутри 200 ГБ по index.zip и безопасное восстановление в новую папку";
+                text: "Выбор хранилища, поиск внутри 200 ГБ по index.zip и безопасное восстановление (SHA-256)";
                 color: Theme.text-muted;
                 font-size: 11px;
                 wrap: word-wrap;
             }
         }
 
+        // Переключатель облака / USB
+        FluentCard {
+            VerticalLayout {
+                padding: 10px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    ActionButton { text: "TeraBox"; primary: root.provider-idx == 0; clicked => { root.provider-idx = 0; } }
+                    ActionButton { text: "WebDAV"; primary: root.provider-idx == 1; clicked => { root.provider-idx = 1; } }
+                    ActionButton { text: "GDrive"; primary: root.provider-idx == 2; clicked => { root.provider-idx = 2; } }
+                    ActionButton { text: "Dropbox"; primary: root.provider-idx == 3; clicked => { root.provider-idx = 3; } }
+                    ActionButton { text: "USB"; primary: root.provider-idx == 4; clicked => { root.provider-idx = 4; } }
+                }
+                if root.provider-idx == 0 : HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "TeraBox: cookie ndus + auto jsToken + 3-этапная загрузка (лимит 4 ГБ)";
+                        color: Theme.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                    ActionButton {
+                        text: "Очистить корзину (10 дн.)";
+                        danger: true;
+                        clicked => { root.clear-terabox-recycle(); }
+                    }
+                }
+            }
+        }
+
+        // Поиск по index.zip
         FluentCard {
             VerticalLayout {
                 padding: 12px;
@@ -70,17 +108,38 @@ export component TabExplorer inherits Flickable {
             }
         }
 
+        // Безопасное восстановление
         FluentCard {
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
                 HorizontalLayout {
                     alignment: space-between;
-                    Text { text: "index.zip / README_RESTORE.txt / manifest.txt"; color: Theme.text-main; font-size: 12px; font-weight: 600; }
-                    StatusBadge { text: "SHA-256 готов"; bg: Theme.success-soft; fg: Theme.success; }
+                    Text { text: "БЕЗОПАСНОЕ ВОССТАНОВЛЕНИЕ"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
+                    StatusBadge {
+                        text: root.restore-to-new ? "В новую папку" : "Перезапись!";
+                        bg: root.restore-to-new ? Theme.success-soft : Theme.danger-soft;
+                        fg: root.restore-to-new ? Theme.success : Theme.danger;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: root.restore-to-new ? "Режим: Новая папка" : "Режим: Поверх оригинала";
+                        clicked => { root.restore-to-new = !root.restore-to-new; }
+                    }
+                    ActionButton {
+                        text: root.apply-inc-deletions ? "Удаления INC: Да" : "Удаления INC: Нет";
+                        clicked => { root.apply-inc-deletions = !root.apply-inc-deletions; }
+                    }
+                    ActionButton {
+                        text: "Восстановить";
+                        primary: true;
+                        clicked => { root.trigger-safe-restore(); }
+                    }
                 }
                 Text {
-                    text: "Полное дерево удалённых папок WebDAV, TeraBox, Google Drive и Dropbox подключается на Этапе 2.";
+                    text: root.restore-status;
                     color: Theme.text-muted;
                     font-size: 11px;
                     wrap: word-wrap;

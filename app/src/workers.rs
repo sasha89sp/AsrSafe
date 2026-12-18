@@ -140,3 +140,32 @@ pub fn trigger_update_check(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
         });
     });
 }
+
+pub fn trigger_userdata_backup_before_update(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    let data_dir = ctx.paths.data_dir.clone();
+    let backup_zip = ctx
+        .paths
+        .data_dir
+        .join(".tmp_chunks")
+        .join("UserData_pre_update.zip");
+    ctx.runtime.spawn(async move {
+        let res = tokio::task::spawn_blocking(move || {
+            asrsafe_infra::updater::backup_userdata_dir(&data_dir, &backup_zip)
+        })
+        .await;
+        let msg = match res {
+            Ok(Ok(packed)) => format!(
+                "Бэкап UserData создан ({} файлов, SHA-256: {}...)",
+                packed.packed_files.len(),
+                &packed.archive_sha256[..10.min(packed.archive_sha256.len())]
+            ),
+            Ok(Err(err)) => format!("Ошибка автобэкапа UserData: {err}"),
+            Err(err) => format!("Поток автобэкапа прерван: {err}"),
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_toast_text(msg.into());
+            }
+        });
+    });
+}
