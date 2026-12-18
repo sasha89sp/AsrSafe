@@ -304,7 +304,7 @@ pub fn spawn_phone_backup(
                     .collect(),
             };
             let _ = write_encrypted_index(&idx, &out_dir.join(INDEX_ZIP_NAME), pwd.as_deref());
-            let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), &task.name);
+            let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), "Android MTP Backup");
             let _ = write_manifest(
                 &out_dir.join(MANIFEST_NAME),
                 &[(
