@@ -68,19 +68,21 @@ pub fn spawn_backup_pipeline(
     post_action_idx: i32,
 ) {
     ctx.cancel_flag.store(false, Ordering::SeqCst);
-    ctx.runtime.spawn(async move {
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    runtime.spawn(async move {
         let loaded = {
-            let Ok(store) = ctx.store.lock() else {
+            let Ok(store_guard) = store.lock() else {
                 push_toast(&weak, "Не удалось получить доступ к SQLite".into());
                 return;
             };
-            let task = store
+            let task = store_guard
                 .list_tasks()
                 .unwrap_or_default()
                 .into_iter()
                 .find(|t| t.id == task_id);
-            let clouds = store.list_clouds().unwrap_or_default();
-            let prev = store
+            let clouds = store_guard.list_clouds().unwrap_or_default();
+            let prev = store_guard
                 .load_index_cache(&task_id.to_string())
                 .unwrap_or_default();
             (task, clouds, prev)

@@ -31,16 +31,18 @@ pub struct AppContext {
 }
 
 pub fn spawn_metrics_loop(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    ctx.runtime.spawn(async move {
+    let runtime = Arc::clone(&ctx.runtime);
+    let analyzer = Arc::clone(&ctx.analyzer);
+    runtime.spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(2));
         loop {
             ticker.tick().await;
             let handles = asrsafe_platform::process_handle_count();
             let snap = {
-                let Ok(mut analyzer) = ctx.analyzer.lock() else {
+                let Ok(mut an) = analyzer.lock() else {
                     continue;
                 };
-                analyzer.sample(handles)
+                an.sample(handles)
             };
             let cpu = format!("{:.1}%", snap.cpu_percent);
             let ram = format!("{:.1} МБ", snap.ram_mb);
@@ -183,11 +185,14 @@ pub fn trigger_userdata_backup_before_update(weak: Weak<MainWindow>, ctx: Arc<Ap
 
 /// 3-я проверка Self-Test: сеть / прокси / квота первого активного облака.
 pub fn trigger_network_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    ctx.runtime.spawn(async move {
+    let runtime = Arc::clone(&ctx.runtime);
+    let proxy = Arc::clone(&ctx.proxy);
+    let store = Arc::clone(&ctx.store);
+    let vault = Arc::clone(&ctx.vault);
+    runtime.spawn(async move {
         let started = std::time::Instant::now();
-        let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
-        let first_cloud = ctx
-            .store
+        let proxy_cfg = proxy.lock().ok().and_then(|p| p.clone());
+        let first_cloud = store
             .lock()
             .ok()
             .and_then(|s| s.list_clouds().ok())
@@ -195,10 +200,10 @@ pub fn trigger_network_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
                 list.into_iter()
                     .find(|c| c.kind != asrsafe_core::CloudProviderKind::LocalUsb)
             });
-        let vault_snap = ctx.vault.lock().map(|v| v.clone()).unwrap_or_default();
+        let vault_snap = vault.lock().map(|v| v.clone()).unwrap_or_default();
 
         let msg = if let Some(cloud) = first_cloud {
-            match crate::cloud_actions::build_cloud_transport(&cloud, &vault_snap, proxy.as_ref()) {
+            match crate::cloud_actions::build_cloud_transport(&cloud, &vault_snap, proxy_cfg.as_ref()) {
                 Ok(transport) => match transport.check_quota().await {
                     Ok(q) => format!(
                         "[PASS] Облако «{}» ({} мс): занято {:.1} МБ / {:.1} МБ",

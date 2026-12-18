@@ -128,8 +128,9 @@ pub fn spawn_adb_scan(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
         win.set_phone_status_text("Поиск устройств через ADB (USB / Wi-Fi)...".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let store = Arc::clone(&ctx.store);
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    runtime.spawn(async move {
         let res = tokio::task::spawn_blocking(move || -> Result<(String, String, String), String> {
             let client = AdbClient::discover();
             let _ = client.check_binary().map_err(|e| e.to_string())?;
@@ -205,8 +206,9 @@ pub fn spawn_adb_dry_run(
         win.set_phone_status_text("ADB Dry-Run: опрос /sdcard, пакетов и инкремента...".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let store = Arc::clone(&ctx.store);
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    runtime.spawn(async move {
         let res = tokio::task::spawn_blocking(move || -> Result<(String, String), String> {
             let source = open_adb_source_for_serial(&device_id, opts).map_err(|e| e.to_string())?;
             let entries = source.list_entries().map_err(|e| e.to_string())?;
@@ -300,15 +302,16 @@ pub fn spawn_adb_backup(
         win.set_queue_progress_label("5%".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let cancel = Arc::clone(&ctx.cancel_flag);
-        let paths = ctx.paths.clone();
-        let store = Arc::clone(&ctx.store);
-        let pwd = ctx
-            .vault
-            .lock()
-            .ok()
-            .and_then(|v| v.get("archive.password").map(|s| s.to_string()));
+    let runtime = Arc::clone(&ctx.runtime);
+    let cancel = Arc::clone(&ctx.cancel_flag);
+    let paths = ctx.paths.clone();
+    let store = Arc::clone(&ctx.store);
+    let pwd = ctx
+        .vault
+        .lock()
+        .ok()
+        .and_then(|v| v.get("archive.password").map(|s| s.to_string()));
+    runtime.spawn(async move {
         let weak_cb = weak.clone();
 
         let res = tokio::task::spawn_blocking(move || -> Result<String, BackupSourceError> {

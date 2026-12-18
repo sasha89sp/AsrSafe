@@ -90,14 +90,18 @@ pub fn build_cloud_transport(
 }
 
 pub fn spawn_explorer_search(weak: Weak<MainWindow>, ctx: Arc<AppContext>, query: String) {
-    ctx.runtime.spawn(async move {
+    let runtime = Arc::clone(&ctx.runtime);
+    let paths = ctx.paths.clone();
+    let vault = Arc::clone(&ctx.vault);
+    let store = Arc::clone(&ctx.store);
+    let proxy = Arc::clone(&ctx.proxy);
+    runtime.spawn(async move {
         let q = query.trim().to_string();
         if q.is_empty() {
             return;
         }
-        let last_run = ctx.paths.data_dir.join("LastRun");
-        let pwd = ctx
-            .vault
+        let last_run = paths.data_dir.join("LastRun");
+        let pwd = vault
             .lock()
             .ok()
             .and_then(|v| v.get("archive.password").map(String::from));
@@ -143,11 +147,15 @@ pub fn spawn_safe_restore(
     to_new: bool,
     apply_inc: bool,
 ) {
-    ctx.runtime.spawn(async move {
-        let last_run = ctx.paths.data_dir.join("LastRun");
-        let restore_base = ctx.paths.data_dir.join("Restores");
-        let pwd = ctx
-            .vault
+    let runtime = Arc::clone(&ctx.runtime);
+    let paths = ctx.paths.clone();
+    let vault = Arc::clone(&ctx.vault);
+    let store = Arc::clone(&ctx.store);
+    let proxy = Arc::clone(&ctx.proxy);
+    runtime.spawn(async move {
+        let last_run = paths.data_dir.join("LastRun");
+        let restore_base = paths.data_dir.join("Restores");
+        let pwd = vault
             .lock()
             .ok()
             .and_then(|v| v.get("archive.password").map(String::from));
@@ -224,17 +232,19 @@ fn find_first_batch_and_manifest(last_run: &Path) -> Option<(PathBuf, PathBuf)> 
 }
 
 pub fn spawn_terabox_recycle_clear(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    ctx.runtime.spawn(async move {
-        let ndus = ctx
-            .vault
+    let runtime = Arc::clone(&ctx.runtime);
+    let vault = Arc::clone(&ctx.vault);
+    let proxy = Arc::clone(&ctx.proxy);
+    runtime.spawn(async move {
+        let ndus = vault
             .lock()
             .ok()
             .and_then(|v| v.get("terabox.ndus").map(String::from));
-        let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
+        let proxy_cfg = proxy.lock().ok().and_then(|p| p.clone());
         let msg = match ndus {
             None => "Откройте vault.enc и укажите cookie ndus для TeraBox.".to_string(),
             Some(cookie) if cookie.trim().is_empty() => "Cookie ndus пустой.".to_string(),
-            Some(cookie) => match TeraBoxTransport::new_with_proxy(cookie, None, proxy.as_ref()) {
+            Some(cookie) => match TeraBoxTransport::new_with_proxy(cookie, None, proxy_cfg.as_ref()) {
                 Ok(t) => match t.clear_recycle_bin().await {
                     Ok(()) => "Корзина TeraBox успешно очищена (/api/recycle/clear).".to_string(),
                     Err(err) => format!("Не удалось очистить корзину TeraBox: {err}"),

@@ -97,13 +97,15 @@ fn source_entries_to_records(
 
 /// Обновляет список подключённых USB-MTP Android-смартфонов и сохраняет их в SQLite.
 pub fn spawn_phone_scan(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    ctx.runtime.spawn(async move {
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    runtime.spawn(async move {
         let res = tokio::task::spawn_blocking(asrsafe_platform::list_mtp_devices).await;
         match res {
             Ok(Ok(devices)) => {
                 if let Some(first) = devices.first().cloned() {
-                    if let Ok(store) = ctx.store.lock() {
-                        let _ = store.upsert_phone_device(&first);
+                    if let Ok(st) = store.lock() {
+                        let _ = st.upsert_phone_device(&first);
                     }
                     let label = format!(
                         "{} ({} • read-only)",
@@ -160,8 +162,9 @@ pub fn spawn_phone_dry_run(
         win.set_phone_status_text("Оценка (Dry-Run): чтение списка файлов телефона...".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let store = Arc::clone(&ctx.store);
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    runtime.spawn(async move {
         let res = tokio::task::spawn_blocking(move || -> Result<String, String> {
             let source =
                 asrsafe_platform::open_mtp_source(&device_id).map_err(|e| e.to_string())?;
@@ -225,15 +228,16 @@ pub fn spawn_phone_backup(
         win.set_queue_progress_label("5%".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let cancel = Arc::clone(&ctx.cancel_flag);
-        let paths = ctx.paths.clone();
-        let store = Arc::clone(&ctx.store);
-        let pwd = ctx
-            .vault
-            .lock()
-            .ok()
-            .and_then(|v| v.get("archive.password").map(|s| s.to_string()));
+    let runtime = Arc::clone(&ctx.runtime);
+    let cancel = Arc::clone(&ctx.cancel_flag);
+    let paths = ctx.paths.clone();
+    let store = Arc::clone(&ctx.store);
+    let pwd = ctx
+        .vault
+        .lock()
+        .ok()
+        .and_then(|v| v.get("archive.password").map(|s| s.to_string()));
+    runtime.spawn(async move {
         let weak_cb = weak.clone();
 
         let res = tokio::task::spawn_blocking(move || -> Result<String, BackupSourceError> {

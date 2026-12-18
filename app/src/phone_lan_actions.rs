@@ -227,14 +227,15 @@ pub fn spawn_android_backup_cloud(
         win.set_queue_progress_label("5%".into());
     });
 
-    ctx.runtime.spawn(async move {
-        let store = Arc::clone(&ctx.store);
-        let paths = ctx.paths.clone();
-        let vault_snap = ctx.vault.lock().ok().map(|v| v.clone());
-        let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
-        let pwd = vault_snap
-            .as_ref()
-            .and_then(|v| v.get("archive.password").map(String::from));
+    let runtime = Arc::clone(&ctx.runtime);
+    let store = Arc::clone(&ctx.store);
+    let paths = ctx.paths.clone();
+    let vault_snap = ctx.vault.lock().ok().map(|v| v.clone());
+    let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
+    let pwd = vault_snap
+        .as_ref()
+        .and_then(|v| v.get("archive.password").map(String::from));
+    runtime.spawn(async move {
 
         let cloud_account = store
             .lock()
