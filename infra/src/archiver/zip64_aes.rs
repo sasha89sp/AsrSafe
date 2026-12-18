@@ -77,8 +77,7 @@ pub fn pack_streaming_batch(
             header.set_cksum();
 
             let normalized_name = rel.replace('\\', "/");
-            let append_res =
-                tar_builder.append_data(&mut header, &normalized_name, &mut src_file);
+            let append_res = tar_builder.append_data(&mut header, &normalized_name, &mut src_file);
             if let Err(err) = append_res {
                 tracing::warn!(
                     target: "asrsafe::archiver",

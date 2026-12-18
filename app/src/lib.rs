@@ -69,7 +69,11 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     asrsafe_platform::install_panic_hook(paths.crash_log_path.clone());
     if let Err(err) = paths.ensure_dirs() {
         let msg = err.to_string();
-        report.record_fail(StartupStep::Paths, t1.elapsed().as_millis() as u64, msg.clone());
+        report.record_fail(
+            StartupStep::Paths,
+            t1.elapsed().as_millis() as u64,
+            msg.clone(),
+        );
         show_startup_error_dialog(&report, &msg);
         return Err(Box::new(err));
     }
@@ -251,10 +255,7 @@ fn android_main(app: slint::android::AndroidApp) {
     if let Err(err) = slint::android::init(app) {
         let paths = asrsafe_platform::resolve_paths();
         let _ = std::fs::create_dir_all(&paths.logs_dir);
-        let _ = std::fs::write(
-            paths.crash_log_path,
-            format!("android init error: {err}\n"),
-        );
+        let _ = std::fs::write(paths.crash_log_path, format!("android init error: {err}\n"));
         return;
     }
     if let Err(err) = run_app() {

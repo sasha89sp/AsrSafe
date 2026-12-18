@@ -54,8 +54,8 @@ pub fn build_cloud_transport(
             }
             let host =
                 (!cloud.endpoint_url.trim().is_empty()).then_some(cloud.endpoint_url.as_str());
-            let t = TeraBoxTransport::new_with_proxy(secret, host, proxy)
-                .map_err(|e| e.to_string())?;
+            let t =
+                TeraBoxTransport::new_with_proxy(secret, host, proxy).map_err(|e| e.to_string())?;
             Ok(Box::new(t))
         }
         CloudProviderKind::GoogleDrive => {

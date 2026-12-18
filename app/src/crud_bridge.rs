@@ -57,11 +57,7 @@ fn pack_mode_to_idx(mode: PackMode) -> i32 {
     }
 }
 
-pub fn refresh_crud_views(
-    ui: &MainWindow,
-    ctx: &Arc<AppContext>,
-    sel: &mut CrudSelectionState,
-) {
+pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut CrudSelectionState) {
     let Ok(store) = ctx.store.lock() else {
         return;
     };
@@ -103,11 +99,7 @@ pub fn refresh_crud_views(
     }
 }
 
-pub fn bind_crud(
-    ui: &MainWindow,
-    ctx: Arc<AppContext>,
-    sel: Arc<Mutex<CrudSelectionState>>,
-) {
+pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelectionState>>) {
     if let Ok(mut guard) = sel.lock() {
         refresh_crud_views(ui, &ctx, &mut guard);
     }
