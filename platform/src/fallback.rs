@@ -98,3 +98,19 @@ pub fn open_mtp_source(
         "USB MTP (WPD) пока поддерживается только на Windows".to_string(),
     ))
 }
+
+pub fn read_device_health() -> Result<crate::common::DeviceHealthState, String> {
+    Err("Локальный снимок Android доступен только на Android".to_string())
+}
+
+pub fn request_kotlin_export() -> Result<(), String> {
+    Err("Экспорт Kotlin доступен только на Android".to_string())
+}
+
+pub fn open_android_phone_source(
+    _include_obb: bool,
+) -> Result<Box<dyn asrsafe_core::BackupSource>, asrsafe_core::BackupSourceError> {
+    Err(asrsafe_core::BackupSourceError::Io(
+        "Локальный источник Android доступен только на Android".to_string(),
+    ))
+}

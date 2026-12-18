@@ -8,7 +8,9 @@
 
 mod cloud_actions;
 mod crud_bridge;
+mod phone_adb_actions;
 mod phone_backup;
+mod phone_lan_actions;
 mod pipeline;
 mod ui_bridge;
 mod workers;

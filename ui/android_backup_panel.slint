@@ -1,0 +1,110 @@
+// Компактная Android-only панель «Бэкап этого телефона (Read-Only • Wi-Fi LAN)».
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+
+export component AndroidBackupPanel inherits FluentCard {
+    in property <string> status-text: "Нажмите «Обновить снимок» для чтения состояния батареи, Wi-Fi и прав.";
+    in-out property <string> target-addr: "";
+    in-out property <string> pin-input: "";
+    in-out property <bool> include-obb: false;
+
+    callback refresh-clicked();
+    callback send-lan-clicked();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: "📱 БЭКАП ЭТОГО ТЕЛЕФОНА (READ-ONLY)";
+                color: Theme.text-muted;
+                font-size: 10px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            StatusBadge {
+                text: "Kotlin + Rust";
+                bg: Theme.success-soft;
+                fg: Theme.success;
+            }
+        }
+
+        Text {
+            text: root.status-text;
+            color: Theme.text-main;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+
+        Text {
+            text: "Адрес ПК AsrSafe (IP:ПОРТ) и 6-значный PIN сопряжения:";
+            color: Theme.text-muted;
+            font-size: 10px;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                horizontal-stretch: 2;
+                height: 30px;
+                border-radius: 6px;
+                background: Theme.bg-input;
+                border-width: 1px;
+                border-color: Theme.border;
+                TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    text <=> root.target-addr;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 30px;
+                border-radius: 6px;
+                background: Theme.bg-input;
+                border-width: 1px;
+                border-color: Theme.border;
+                TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    text <=> root.pin-input;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        Text {
+            text: "Защита: пауза при заряде <20%, перегреве ≥43°C, отключении Wi-Fi/зарядки. Контакты (.vcf), SMS и звонки читаются только при выданных правах Android.";
+            color: Theme.text-muted;
+            font-size: 10px;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            ActionButton {
+                text: root.include-obb ? "OBB: ✓" : "OBB: —";
+                clicked => { root.include-obb = !root.include-obb; }
+            }
+            ActionButton {
+                text: "Обновить снимок";
+                clicked => { root.refresh-clicked(); }
+            }
+            ActionButton {
+                text: "Отправить на ПК (LAN)";
+                primary: true;
+                clicked => { root.send-lan-clicked(); }
+            }
+        }
+    }
+}

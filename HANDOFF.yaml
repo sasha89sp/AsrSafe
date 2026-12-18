@@ -1,6 +1,6 @@
 project: AsrSafe
 version: 1.0.0
-current_stage: stage_5_completed
+current_stage: android_backup_module_completed
 platform_priority:
   - windows_portable
   - android
@@ -16,20 +16,21 @@ completed:
   - Этап 5 (Windows трей): загрузка встроенного ресурса asrsafe.ico (ID 1 от winres) через LoadImageW с учётом SM_CXSMICON/SM_CYSMICON, fallback на IDI_APPLICATION и очисткой DestroyIcon
   - Этап 5 (AmneziaWG криптостек): добавлен опциональный PresharedKey в core/src/amneziawg_conf.rs и реализован полноценный Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s в infra/src/network/awg_noise.rs (x25519-dalek, chacha20poly1305, blake2, ZeroizeOnDrop, replay-защита), интегрирован в AwgTunnelManager + loopback-тест + UI-управление .conf в TabPlatform
   - Этап 5 (Android APK): общий запуск вынесен в app/src/lib.rs (cdylib + android_main для backend-android-activity-06), создан Gradle-проект android/ (MainActivity с ASRSAFE_FILES_DIR, AsrSafeForegroundService с PARTIAL_WAKE_LOCK через FileObserver на .wake_lock_active, AndroidManifest.xml, adaptive icons), обновлён .github/workflows/android.yml для сборки app-debug.apk
+  - Модуль бэкапа Android (Шаги 1–5): полностью реализованы ядро/SQLite v2, Windows USB-MTP (WPD COM), USB/Wireless ADB (Максимальный режим + Root), шифрованный Wi-Fi LAN-мост (X25519 + 6-значный PIN + ChaCha20-Poly1305 + докачка + SHA-256) и автономный Android On-Device мост (Kotlin + Rust + Slint + защитные пороги батареи/температуры/Wi-Fi/зарядки)
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_first_github_push: true
   web_preview_status: passed
-  files_scanned: 68
-  max_file_lines: 477
+  files_scanned: 79
+  max_file_lines: 490
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 
 next_step:
-  stage: android_backup_step_3_adb_max_mode
+  stage: github_ci_validation
   actions:
-    - Реализовать infra/src/phone_adb/ (USB/Wireless ADB, список пакетов, split-APK/OBB, диагностика ограничений Android 12–15+, опциональный Root для /data/data и баз) и контрактные тесты
+    - Отправить репозиторий на GitHub и проверить зелёный прогон ci.yml, release.yml (Windows portable .exe) и android.yml (app-debug.apk)
 
 android_backup_roadmap:
   stack_constraint: "Только Rust, Slint и Kotlin (0% WebView/Electron/Java/JS/TS; зафиксировано в ADR-016)"
@@ -42,14 +43,14 @@ android_backup_roadmap:
       status: completed
       summary: "platform/src/windows/mtp.rs (WPD COM read-only), app/src/phone_backup.rs (скан, Dry-Run, ZIP64+AES-256 + phone_file_index), ui/phone_panel.slint (только Windows)"
     - id: step_3_adb_max_mode
-      status: next
-      summary: "infra/src/phone_adb/ (USB/Wireless ADB, списки пакетов, split-APK/OBB, диагностика ограничений Android 12–15+, опциональный Root для /data/data и баз) + контрактные тесты"
+      status: completed
+      summary: "infra/src/phone_adb/ (USB/Wireless ADB, парсеры/валидаторы, пакеты, split-APK/OBB, ограничения Android 12–15+, опциональный Root, AdbRunner тесты) + app/src/phone_adb_actions.rs + UI"
     - id: step_4_wifi_lan_bridge
-      status: pending
-      summary: "infra/src/phone_lan/ (обнаружение UDP/ручной IP, TLS + одноразовый 6-значный PIN, потоковая передача с докачкой и SHA-256) + тесты на 127.0.0.1"
+      status: completed
+      summary: "infra/src/phone_lan/ (UDP-маяк 45821 / ручной IP, X25519 + 6-значный PIN + ChaCha20-Poly1305, докачка .part и SHA-256) + тесты на 127.0.0.1"
     - id: step_5_android_on_device
-      status: pending
-      summary: "platform/android/phone_source.rs + Kotlin-мост (SAF/MediaStore, .vcf, SMS/звонки, APK/OBB, батарея/Wi-Fi/перегрев, Foreground Service) и раздел «Бэкап этого телефона» в Android Slint UI"
+      status: completed
+      summary: "AsrSafeDeviceExporter.kt + MainActivity/AsrSafeForegroundService + platform/src/android/phone_source.rs + DeviceHealthState::evaluate_guards + app/src/phone_lan_actions.rs + ui/android_backup_panel.slint"
 
 pending_external_validation:
   - Отправить репозиторий на GitHub и проверить зелёный прогон ci.yml, release.yml (Windows portable .exe) и android.yml (app-debug.apk)

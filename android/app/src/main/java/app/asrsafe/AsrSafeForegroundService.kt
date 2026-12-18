@@ -27,6 +27,7 @@ class AsrSafeForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var observer: FileObserver? = null
+    private var bridgeObserver: FileObserver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -41,11 +42,14 @@ class AsrSafeForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        AsrSafeDeviceExporter.refreshStatus(this)
         startFlagObserver()
+        startBridgeObserver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         syncWakeLockFromMarker()
+        AsrSafeDeviceExporter.refreshStatus(this)
         return START_STICKY
     }
 
@@ -54,6 +58,8 @@ class AsrSafeForegroundService : Service() {
     override fun onDestroy() {
         observer?.stopWatching()
         observer = null
+        bridgeObserver?.stopWatching()
+        bridgeObserver = null
         releaseWakeLock()
         super.onDestroy()
     }
@@ -83,6 +89,33 @@ class AsrSafeForegroundService : Service() {
         }
         observer?.startWatching()
         syncWakeLockFromMarker()
+    }
+
+    private fun startBridgeObserver() {
+        val dir = AsrSafeDeviceExporter.bridgeDir(this)
+        val mask = FileObserver.CREATE or FileObserver.MOVED_TO or FileObserver.MODIFY
+        val onTrigger = {
+            Thread {
+                updateNotification("Обновление снимка устройства (read-only)...")
+                AsrSafeDeviceExporter.runAllExports(this)
+                updateNotification("Снимок устройства готов")
+            }.start()
+        }
+        bridgeObserver = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            object : FileObserver(dir, mask) {
+                override fun onEvent(event: Int, path: String?) {
+                    if (path == AsrSafeDeviceExporter.REQUEST_FLAG) onTrigger()
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            object : FileObserver(dir.absolutePath, mask) {
+                override fun onEvent(event: Int, path: String?) {
+                    if (path == AsrSafeDeviceExporter.REQUEST_FLAG) onTrigger()
+                }
+            }
+        }
+        bridgeObserver?.startWatching()
     }
 
     private fun syncWakeLockFromMarker() {

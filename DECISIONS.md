@@ -68,5 +68,19 @@
 - **Решение:** подключить официальный крейт Microsoft `windows = "0.59"` только под `[target.'cfg(target_os = "windows")'.dependencies]` в `platform/Cargo.toml` с минимальными фичами (`Win32_Devices_PortableDevices`, `Win32_System_Com`, `Win32_System_Com_StructuredStorage`, `Win32_UI_Shell_PropertiesSystem`, `Win32_Storage_FileSystem`, `Win32_Foundation`).
 - **Причина:** `windows-sys` не содержит COM vtable-обёрток (`IPortableDeviceManager`, `IPortableDeviceContent`, `IPortableDeviceResources`, `IStream`); целевая привязка оставляет сборки Android/Linux/macOS/iOS без лишних зависимостей.
 
+## ADR-018: Изолированная read-only обёртка ADB без новых зависимостей (`std::process::Command` + `AdbRunner`)
+- **Решение:** реализовать `infra/src/phone_adb/` поверх `std::process::Command::args` (без shell-инъекций, с `CREATE_NO_WINDOW` на Windows, жёсткой валидацией `package_name` / `IP:PORT` / путей и `shell_single_quote`), с абстрактным трейтом `AdbRunner` для контрактных тестов без реального телефона и локального `adb.exe`. Точные размеры split-APK запрашиваются через `stat -c '%s'`, а размеры Root-потоков `/data/data/<pkg>.tar` — через read-only `tar -cf - ... | wc -c` (0 байт записи на телефон и без искажения заголовков TAR внутри ZIP64).
+- **Причина:** нулевые новые зависимости в `Cargo.toml`, честная диагностика ограничений Android 12–15+ (`adb backup`) и проверяемость в CI без физического Android-устройства.
+
+## ADR-019: Wi-Fi LAN-мост на `X25519 + 6-значный PIN + ChaCha20-Poly1305` (без `rcgen` / `tokio-rustls`)
+- **Решение:** реализовать шифрованный кадровый транспорт в `infra/src/phone_lan/` на уже подключённых крейтах RustCrypto (`x25519-dalek`, `chacha20poly1305`, `blake2`, `sha2`, `rand`, `zeroize`): эфемерный обмен X25519 (Forward Secrecy), взаимное подтверждение владения одноразовым 6-значным PIN с константным сравнением `ct_eq`, монотонные счётчики nonce, UDP-маяк обнаружения (`45821`), докачка `.part` по байтовому смещению и атомарное переименование после проверки `SHA-256`.
+- **Причина:** ноль новых крейтов, отсутствие хрупкого self-signed certificate pinning и полная защита локального трафика от подслушивания и подмены.
+
+## ADR-020: Автономный Android On-Device мост на чистом Kotlin через файловый канал `device_bridge/`
+- **Решение:** расширить существующий паттерн `FileObserver` (ADR-015) в `AsrSafeForegroundService.kt` и `AsrSafeDeviceExporter.kt` (чистый Kotlin, ADR-016): Kotlin формирует read-only `status.json` (батарея, зарядка, Wi-Fi, температура, разрешения, наличие `su`) и по маркеру `.export_request` выгружает `contacts.vcf`, `sms_and_calls.json`, `packages.json` в `filesDir/AsrSafe/device_bridge/exports/`. Rust-слой `platform/src/android/phone_source.rs` (`AndroidPhoneSource`) и `DeviceHealthState::evaluate_guards` обеспечивают паузу при батарее `<20%`, перегреве `>=43°C`, отключении Wi-Fi или зарядки.
+- **Причина:** сохраняет минимальный размер APK без тяжёлого `jni`-крейта, строго соблюдает стек Rust + Slint + Kotlin и не рискует изменением или удалением пользовательских данных.
+
+
+
 
 

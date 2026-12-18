@@ -63,5 +63,17 @@
 - Добавлен модуль `app/src/phone_backup.rs` (скан USB-MTP, `Dry-Run` инкремента по `PhoneSyncState`, потоковый бэкап в `ZIP64 + Stored TAR + AES-256` с `index.zip`/`README_RESTORE.txt`/`manifest.txt` и обновлением `phone_file_index`).
 - Создана компактная Windows-only панель `ui/phone_panel.slint` и встроена в `ui/tab_sync.slint` / `ui/main.slint`.
 
+### Добавлено (Модуль бэкапа Android — Шаг 3: USB / Wireless ADB, Максимальный режим и Root)
+- Реализован модуль `infra/src/phone_adb/` без новых зависимостей Cargo (ADR-018): `parser.rs` (чистые парсеры `adb devices -l`, `pm list packages`, `pm path`, `dumpsys`, `find/stat`, диагностика ограничений Android 12–15+, строгие валидаторы путей/пакетов/`IP:PORT`), `mod.rs` (`AdbClient`, `AdbRunner`, `SystemAdbRunner` с `CREATE_NO_WINDOW` на Windows, Wireless ADB `connect`/`pair`/`disconnect`, инспекция Root), `source.rs` (`AdbBackupSource` — read-only `/sdcard`, `_exports/packages.json`, `_exports/diagnostics.json`, split-APK/OBB с точным `stat -c '%s'`, опциональный Root `/data/data/<pkg>.tar` с `wc -c` и контрактные тесты `MockAdbRunner → ZIP64+AES-256`).
+- Добавлен `app/src/phone_adb_actions.rs` (подключение Wireless ADB, сканирование, `Dry-Run`, потоковый инкрементальный бэкап с сохранением `phone_packages` и `phone_file_index` в SQLite v2).
+- Обновлена Windows-only панель `ui/phone_panel.slint` (переключатель `USB-MTP` / `ADB (Максимум)`, тумблеры `APK/OBB` и `Root /data/data`, ввод `IP:ПОРТ` для Wireless ADB и вывод честных ограничений Android 12–15+) и проброс через `ui/tab_sync.slint` / `ui/main.slint`.
+
+### Добавлено (Модуль бэкапа Android — Шаги 4 и 5: Wi-Fi LAN-мост и Android On-Device)
+- Реализован шифрованный Wi-Fi LAN-мост `infra/src/phone_lan/` без новых зависимостей (ADR-019): `crypto.rs` (`X25519` + одноразовый 6-значный PIN + `ChaCha20-Poly1305` AEAD, константное сравнение `ct_eq`, `ZeroizeOnDrop`), `discovery.rs` (UDP-маяк `45821` и парсер ручного `IP:PORT`), `mod.rs` (`LanReceiverHandle`, `send_source_over_lan`, докачка `.part`, проверка `SHA-256`, защита от Path Traversal и loopback-тесты на `127.0.0.1`).
+- Реализован автономный Android On-Device мост строго на Kotlin + Rust + Slint (ADR-016, ADR-020): `AsrSafeDeviceExporter.kt` (`status.json`, `contacts.vcf`, `sms_and_calls.json`, `packages.json`), read-only разрешения в `AndroidManifest.xml`, наблюдение за `.export_request` в `AsrSafeForegroundService.kt`, `MainActivity.kt`, `platform/src/android/phone_source.rs` (`AndroidPhoneSource`), защитные пороги `DeviceHealthState::evaluate_guards` (`<20%`, `≥43°C`, Wi-Fi, зарядка) с unit-тестом.
+- Добавлен `app/src/phone_lan_actions.rs` (Windows LAN-приёмник с PIN и Android LAN-отправка с `PARTIAL_WAKE_LOCK`), Android-only панель `ui/android_backup_panel.slint` в `ui/tab_platform.slint` и кнопка запуска LAN-приёмника в Windows-only `ui/phone_panel.slint`.
+
+
+
 
 

@@ -122,3 +122,110 @@ impl Drop for TrayHandle {
         }
     }
 }
+
+/// Снимок состояния Android-устройства из `AsrSafeDeviceExporter.kt` (`status.json`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeviceHealthState {
+    pub battery_pct: u32,
+    pub is_charging: bool,
+    pub is_wifi: bool,
+    pub temp_c: f32,
+    pub android_sdk: u32,
+    pub model: String,
+    pub manufacturer: String,
+    pub perm_media: bool,
+    pub perm_contacts: bool,
+    pub perm_sms: bool,
+    pub perm_call_log: bool,
+    pub has_root: bool,
+}
+
+impl Default for DeviceHealthState {
+    fn default() -> Self {
+        Self {
+            battery_pct: 100,
+            is_charging: false,
+            is_wifi: true,
+            temp_c: 30.0,
+            android_sdk: 0,
+            model: "Android".to_string(),
+            manufacturer: String::new(),
+            perm_media: false,
+            perm_contacts: false,
+            perm_sms: false,
+            perm_call_log: false,
+            has_root: false,
+        }
+    }
+}
+
+impl DeviceHealthState {
+    /// Защитные пороги Android: батарея <20%, перегрев >=43°C, Wi-Fi-only, только на зарядке.
+    pub fn evaluate_guards(&self, wifi_only: bool, charging_only: bool) -> Result<(), String> {
+        if self.battery_pct < 20 && !self.is_charging {
+            return Err(format!(
+                "Пауза: низкий заряд батареи ({}%) — подключите зарядку.",
+                self.battery_pct
+            ));
+        }
+        if self.temp_c >= 43.0 {
+            return Err(format!(
+                "Пауза: перегрев устройства ({:.1}°C ≥ 43°C) — ожидание охлаждения.",
+                self.temp_c
+            ));
+        }
+        if wifi_only && !self.is_wifi {
+            return Err("Пауза: включён режим «Только Wi-Fi», сеть Wi-Fi недоступна.".to_string());
+        }
+        if charging_only && !self.is_charging {
+            return Err("Пауза: включён режим «На зарядке», устройство не заряжается.".to_string());
+        }
+        Ok(())
+    }
+
+    pub fn summary_ru(&self) -> String {
+        let charge = if self.is_charging { "⚡" } else { "" };
+        let net = if self.is_wifi { "Wi-Fi" } else { "Мобильная" };
+        let perms = format!(
+            "права: медиа={}, конт={}, SMS={}, звонки={}",
+            yes_no(self.perm_media),
+            yes_no(self.perm_contacts),
+            yes_no(self.perm_sms),
+            yes_no(self.perm_call_log),
+        );
+        format!(
+            "{} (SDK {}) • {}{}% • {:.1}°C • {} • {}",
+            self.model, self.android_sdk, charge, self.battery_pct, self.temp_c, net, perms
+        )
+    }
+}
+
+fn yes_no(v: bool) -> &'static str {
+    if v { "✓" } else { "—" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn android_guards_pause_on_low_battery_heat_wifi_and_charging() {
+        let mut h = DeviceHealthState::default();
+        assert!(h.evaluate_guards(true, false).is_ok());
+
+        h.battery_pct = 15;
+        h.is_charging = false;
+        assert!(h.evaluate_guards(false, false).is_err());
+
+        h.is_charging = true;
+        assert!(h.evaluate_guards(false, true).is_ok());
+
+        h.temp_c = 44.5;
+        assert!(h.evaluate_guards(false, false).is_err());
+
+        h.temp_c = 32.0;
+        h.is_wifi = false;
+        assert!(h.evaluate_guards(true, false).is_err());
+    }
+}
+

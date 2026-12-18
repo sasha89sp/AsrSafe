@@ -2,6 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+import { AndroidBackupPanel } from "android_backup_panel.slint";
 
 export component TabPlatform inherits Flickable {
     in property <string> os-name: "Windows";
@@ -20,6 +21,10 @@ export component TabPlatform inherits Flickable {
     in property <string> network-status: "Прямое подключение • AmneziaWG: отключён";
     in-out property <string> awg-conf-input: "";
     in-out property <bool> awg-active: false;
+    in property <string> android-backup-status: "Нажмите «Обновить снимок» для чтения состояния батареи, Wi-Fi и прав.";
+    in-out property <string> lan-target-addr: "";
+    in-out property <string> lan-pin-input: "";
+    in-out property <bool> phone-cat-apks: false;
 
     callback toggle-theme();
     callback export-memo();
@@ -31,6 +36,8 @@ export component TabPlatform inherits Flickable {
     callback cycle-status-bar-pos();
     callback toggle-bottom-nav();
     callback preview-startup-error();
+    callback android-refresh-device();
+    callback android-send-lan();
 
     viewport-height: content.preferred-height;
 
@@ -243,6 +250,15 @@ export component TabPlatform inherits Flickable {
                     clicked => { root.preview-startup-error(); }
                 }
             }
+        }
+
+        if root.is-android : AndroidBackupPanel {
+            status-text: root.android-backup-status;
+            target-addr <=> root.lan-target-addr;
+            pin-input <=> root.lan-pin-input;
+            include-obb <=> root.phone-cat-apks;
+            refresh-clicked => { root.android-refresh-device(); }
+            send-lan-clicked => { root.android-send-lan(); }
         }
 
         // Общий блок пошагового журнала старта

@@ -354,15 +354,37 @@ pub fn spawn_phone_backup(
     });
 }
 
-/// Привязывает обработчики панели «Бэкап Android» (Windows USB-MTP) к `MainWindow`.
+/// Привязывает обработчики панели «Бэкап Android» (USB-MTP и ADB / Максимум) к `MainWindow`.
 pub fn bind_phone_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
+    use asrsafe_infra::AdbSourceOptions;
     use slint::ComponentHandle;
+
+    crate::phone_lan_actions::bind_lan_and_android_ui(ui, Arc::clone(&ctx));
 
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         ui.on_phone_scan(move || {
-            spawn_phone_scan(weak.clone(), Arc::clone(&c));
+            let adb_mode = weak.upgrade().map(|w| w.get_phone_adb_mode()).unwrap_or(false);
+            if adb_mode {
+                crate::phone_adb_actions::spawn_adb_scan(weak.clone(), Arc::clone(&c));
+            } else {
+                spawn_phone_scan(weak.clone(), Arc::clone(&c));
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_phone_connect_wireless(move || {
+            if let Some(win) = weak.upgrade() {
+                let addr = win.get_phone_wireless_addr().to_string();
+                crate::phone_adb_actions::spawn_adb_connect_wireless(
+                    weak.clone(),
+                    Arc::clone(&c),
+                    addr,
+                );
+            }
         });
     }
     {
@@ -376,7 +398,29 @@ pub fn bind_phone_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
                     win.get_phone_cat_docs(),
                     win.get_phone_cat_messengers(),
                 );
-                spawn_phone_dry_run(weak.clone(), Arc::clone(&c), dev_id, preset);
+                if win.get_phone_adb_mode() {
+                    let include_apks = win.get_phone_cat_apks();
+                    let allow_root = win.get_phone_allow_root();
+                    let adb_preset = crate::phone_adb_actions::extend_preset_for_adb(
+                        preset,
+                        include_apks,
+                        allow_root,
+                    );
+                    let opts = AdbSourceOptions {
+                        include_apks_obb: include_apks,
+                        allow_root_app_data: allow_root,
+                        ..Default::default()
+                    };
+                    crate::phone_adb_actions::spawn_adb_dry_run(
+                        weak.clone(),
+                        Arc::clone(&c),
+                        dev_id,
+                        adb_preset,
+                        opts,
+                    );
+                } else {
+                    spawn_phone_dry_run(weak.clone(), Arc::clone(&c), dev_id, preset);
+                }
             }
         });
     }
@@ -391,7 +435,29 @@ pub fn bind_phone_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
                     win.get_phone_cat_docs(),
                     win.get_phone_cat_messengers(),
                 );
-                spawn_phone_backup(weak.clone(), Arc::clone(&c), dev_id, preset);
+                if win.get_phone_adb_mode() {
+                    let include_apks = win.get_phone_cat_apks();
+                    let allow_root = win.get_phone_allow_root();
+                    let adb_preset = crate::phone_adb_actions::extend_preset_for_adb(
+                        preset,
+                        include_apks,
+                        allow_root,
+                    );
+                    let opts = AdbSourceOptions {
+                        include_apks_obb: include_apks,
+                        allow_root_app_data: allow_root,
+                        ..Default::default()
+                    };
+                    crate::phone_adb_actions::spawn_adb_backup(
+                        weak.clone(),
+                        Arc::clone(&c),
+                        dev_id,
+                        adb_preset,
+                        opts,
+                    );
+                } else {
+                    spawn_phone_backup(weak.clone(), Arc::clone(&c), dev_id, preset);
+                }
             }
         });
     }

@@ -80,9 +80,18 @@ export component MainWindow inherits Window {
     in property <bool> usb-connected: false;
     in-out property <string> phone-device-id: "";
     in property <string> phone-status-text: "Нажмите «Обновить USB-MTP»";
+    in property <string> phone-diag-note: "Режим: USB-MTP без Root и отладки • кэши мессенджеров пропускаются автоматически.";
     in-out property <bool> phone-cat-photos: true;
     in-out property <bool> phone-cat-docs: true;
     in-out property <bool> phone-cat-messengers: true;
+    in-out property <bool> phone-adb-mode: false;
+    in-out property <bool> phone-cat-apks: false;
+    in-out property <bool> phone-allow-root: false;
+    in-out property <string> phone-wireless-addr: "";
+    in property <string> lan-status-text: "Wi-Fi LAN: приёмник остановлен";
+    in-out property <string> lan-target-addr: "";
+    in-out property <string> lan-pin-input: "";
+    in property <string> android-backup-status: "Нажмите «Обновить снимок» для чтения состояния устройства.";
 
     in property <string> error-headline: "Всё в порядке";
     in property <string> error-detail: "Ошибок не обнаружено.";
@@ -169,6 +178,10 @@ export component MainWindow inherits Window {
     callback delete-task();
     callback next-task();
     callback phone-scan();
+    callback phone-connect-wireless();
+    callback phone-start-lan-receiver();
+    callback android-refresh-device();
+    callback android-send-lan();
     callback phone-dry-run();
     callback phone-run();
 
@@ -299,10 +312,16 @@ export component MainWindow inherits Window {
                     usb-status-text: root.usb-status-text;
                     usb-connected: root.usb-connected;
                     phone-status-text: root.phone-status-text;
+                    phone-diag-note: root.phone-diag-note;
+                    lan-status-text: root.lan-status-text;
                     phone-connected: root.phone-device-id != "";
                     phone-cat-photos <=> root.phone-cat-photos;
                     phone-cat-docs <=> root.phone-cat-docs;
                     phone-cat-messengers <=> root.phone-cat-messengers;
+                    phone-adb-mode <=> root.phone-adb-mode;
+                    phone-cat-apks <=> root.phone-cat-apks;
+                    phone-allow-root <=> root.phone-allow-root;
+                    phone-wireless-addr <=> root.phone-wireless-addr;
                     vault-unlocked: root.vault-unlocked;
                     vault-status-text: root.vault-status-text;
                     master-password-input <=> root.master-password-input;
@@ -320,6 +339,8 @@ export component MainWindow inherits Window {
                     run-backup-clicked => { root.active-tab = 1; root.start-queue(); }
                     check-usb-clicked => { root.check-usb(); }
                     phone-scan => { root.phone-scan(); }
+                    phone-connect-wireless => { root.phone-connect-wireless(); }
+                    phone-start-lan-receiver => { root.phone-start-lan-receiver(); }
                     phone-dry-run => { root.phone-dry-run(); }
                     phone-run => { root.phone-run(); }
                     unlock-vault(pwd) => { root.unlock-vault(pwd); }
@@ -399,6 +420,10 @@ export component MainWindow inherits Window {
                     network-status: root.network-status;
                     awg-conf-input <=> root.awg-conf-input;
                     awg-active <=> root.awg-active;
+                    android-backup-status: root.android-backup-status;
+                    lan-target-addr <=> root.lan-target-addr;
+                    lan-pin-input <=> root.lan-pin-input;
+                    phone-cat-apks <=> root.phone-cat-apks;
                     toggle-theme => { Theme.dark-mode = !Theme.dark-mode; }
                     export-memo => { root.export-memo(); }
                     toggle-autostart => { root.toggle-autostart(); }
@@ -409,6 +434,8 @@ export component MainWindow inherits Window {
                     cycle-status-bar-pos => { root.status-bar-pos = Math.mod(root.status-bar-pos + 1, 3); }
                     toggle-bottom-nav => { root.show-bottom-nav = !root.show-bottom-nav; }
                     preview-startup-error => { root.startup-error-open = true; }
+                    android-refresh-device => { root.android-refresh-device(); }
+                    android-send-lan => { root.android-send-lan(); }
                 }
 
                 // Невидимая зона свайпа от левого края для Android / узкого окна

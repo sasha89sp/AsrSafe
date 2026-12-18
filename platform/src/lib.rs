@@ -11,6 +11,10 @@ mod windows_tray;
 #[path = "windows/mtp.rs"]
 mod windows_mtp;
 
+#[cfg(target_os = "android")]
+#[path = "android/phone_source.rs"]
+mod android_phone_source;
+
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
 #[cfg_attr(
@@ -25,13 +29,14 @@ use std::path::PathBuf;
 use chrono::Utc;
 
 pub use common::{
-    PlatformCapabilities, PlatformPaths, PowerAction, TrayAction, TrayHandle, UsbDeviceInfo,
+    DeviceHealthState, PlatformCapabilities, PlatformPaths, PowerAction, TrayAction, TrayHandle,
+    UsbDeviceInfo,
 };
 pub use impl_os::{
     acquire_single_instance, capabilities, execute_power_action, heal_autostart_path_if_enabled,
-    is_fullscreen_game_active, list_mtp_devices, open_mtp_source, process_handle_count,
-    resolve_paths, scan_usb_targets, set_autostart_enabled, set_wake_lock, spawn_tray,
-    SingleInstanceGuard,
+    is_fullscreen_game_active, list_mtp_devices, open_android_phone_source, open_mtp_source,
+    process_handle_count, read_device_health, request_kotlin_export, resolve_paths,
+    scan_usb_targets, set_autostart_enabled, set_wake_lock, spawn_tray, SingleInstanceGuard,
 };
 
 /// Устанавливает глобальный `panic_hook`, который записывает стек и сообщение паники

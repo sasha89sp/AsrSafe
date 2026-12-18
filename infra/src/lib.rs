@@ -9,6 +9,8 @@ pub mod explorer;
 pub mod logging;
 pub mod metrics;
 pub mod network;
+pub mod phone_adb;
+pub mod phone_lan;
 pub mod secrets;
 pub mod updater;
 pub mod usb;
@@ -22,6 +24,10 @@ pub use explorer::{find_batches_for_query, parse_manifest, restore_batch_safely,
 pub use logging::init_logging;
 pub use metrics::{BottleneckAnalyzer, MetricsSnapshot, SLOW_OP_THRESHOLD_MS};
 pub use network::{AwgTunnelManager, AwgTunnelState, ProxyConfig, ProxyKind};
+pub use phone_adb::{AdbBackupDiagnostics, AdbBackupSource, AdbClient, AdbSourceOptions};
+pub use phone_lan::{
+    generate_pairing_pin, send_source_over_lan, LanBeacon, LanReceiverHandle, LanTransferSummary,
+};
 pub use secrets::{export_password_memo, SecretsVault, VaultError};
 pub use updater::{
     backup_userdata_dir, select_platform_asset, verify_sha256_file, ReleaseInfo,

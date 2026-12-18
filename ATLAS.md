@@ -62,6 +62,14 @@
 │       │   ├── proxy.rs            # HTTP/SOCKS5/socks5h ProxyConfig + build_http_client
 │       │   ├── awg_noise.rs        # Noise_IKpsk2 + ChaCha20-Poly1305 + BLAKE2s MAC1
 │       │   └── amneziawg.rs        # Изолированный userspace UDP-менеджер AmneziaWG
+│       ├── phone_adb/
+│       │   ├── mod.rs              # AdbClient, AdbRunner, SystemAdbRunner, Wireless ADB
+│       │   ├── parser.rs           # Чистые парсеры devices/pm/dumpsys/stat и валидаторы
+│       │   └── source.rs           # AdbBackupSource (read-only, APK/OBB, Root tar + тесты)
+│       ├── phone_lan/
+│       │   ├── mod.rs              # LanReceiverHandle, send_source_over_lan, докачка, SHA-256
+│       │   ├── crypto.rs           # X25519 + 6-значный PIN + ChaCha20-Poly1305 AEAD
+│       │   └── discovery.rs        # UDP-маяк (45821) и парсер ручного IP:PORT
 │       ├── archiver/
 │       │   ├── mod.rs              # Публичный API архиватора + Self-Test roundtrip
 │       │   ├── zip64_aes.rs        # Потоковый ZIP64 + Stored TAR + WinZip AE-2
@@ -88,7 +96,9 @@
 │       ├── windows_tray.rs         # Нативный трей Windows (Shell_NotifyIconW + меню)
 │       ├── windows/
 │       │   └── mtp.rs              # Нативный WPD/MTP read-only BackupSource (COM API)
-│       ├── android.rs              # Каталоги Android, Wi-Fi/charging, журнал старта
+│       ├── android.rs              # Каталоги Android, WakeLock, мост device_bridge/
+│       ├── android/
+│       │   └── phone_source.rs     # Read-only AndroidPhoneSource + status.json/.export_request
 │       └── fallback.rs             # Linux / macOS / iOS мягкая деградация
 │
 ├── app/                            # Слой 4: Мост Tokio ↔ Slint
@@ -99,7 +109,9 @@
 │       ├── main.rs                 # Компактная точка входа Desktop / Windows portable
 │       ├── cloud_actions.rs        # Сборка CloudTransport, поиск index.zip, восстановление, TeraBox корзина
 │       ├── crud_bridge.rs          # Живой CRUD облаков/задач и разблокировка vault.enc
-│       ├── phone_backup.rs         # Оркестрация бэкапа Android (скан, Dry-Run, ZIP64+AES-256)
+│       ├── phone_adb_actions.rs    # Оркестрация режима «Максимум (ADB / Wi-Fi ADB / Root)»
+│       ├── phone_backup.rs         # Оркестрация бэкапа Android (MTP и маршрутизация ADB)
+│       ├── phone_lan_actions.rs    # Wi-Fi LAN приёмник (Windows) и Android On-Device отправка
 │       ├── pipeline.rs             # Реальный конвейер очереди (ZIP64+TAR+AES, USB, lock, облако, питание)
 │       ├── ui_bridge.rs            # Связка данных, прокси, AmneziaWG, Self-Test и лог-просмотрщика
 │       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления, лог)
@@ -113,8 +125,9 @@
 │       └── src/main/
 │           ├── AndroidManifest.xml # NativeActivity + ForegroundService(dataSync) + WAKE_LOCK
 │           ├── java/app/asrsafe/
-│           │   ├── MainActivity.kt # ASRSAFE_FILES_DIR + запуск AsrSafeForegroundService
-│           │   └── AsrSafeForegroundService.kt # PARTIAL_WAKE_LOCK по маркеру .wake_lock_active
+│           │   ├── MainActivity.kt # ASRSAFE_FILES_DIR + read-only разрешения + статус
+│           │   ├── AsrSafeForegroundService.kt # WakeLock и FileObserver на .export_request
+│           │   └── AsrSafeDeviceExporter.kt    # Kotlin экспорт status/vcf/SMS/CallLog/packages
 │           └── res/                # Adaptive icons «Замок-Блок» и strings.xml
 │
 └── ui/                             # Слой 5: Чистый Slint UI
@@ -123,7 +136,8 @@
     ├── strings.slint               # Строки локализации (ru / en)
     ├── widgets.slint               # Карточки, бейджи, кнопки, прогресс, чипы сети
     ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар, диалог сбоя старта
-    ├── phone_panel.slint           # Компактная панель «Бэкап Android» (только Windows)
+    ├── android_backup_panel.slint  # Панель «Бэкап этого телефона» (только Android)
+    ├── phone_panel.slint           # Компактная панель «Бэкап Android» (MTP/ADB/LAN, Windows)
     ├── tab_sync.slint              # Вкладка «Задачи и Облака»
     ├── tab_queue.slint             # Вкладка «Активная очередь»
     ├── tab_explorer.slint          # Вкладка «Проводник облака»

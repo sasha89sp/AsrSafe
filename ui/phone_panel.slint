@@ -1,17 +1,25 @@
 // Компактный блок «Бэкап Android» (показывается только на Windows).
+// Поддерживает USB-MTP (из коробки) и режим «Максимум (ADB / Wireless ADB / Root)».
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
 
 export component PhoneBackupPanel inherits FluentCard {
     in property <string> status-text: "Нажмите «Обновить USB-MTP»";
+    in property <string> diag-note: "Режим: USB-MTP без Root и отладки • кэши мессенджеров пропускаются автоматически.";
+    in property <string> lan-status-text: "Wi-Fi LAN: приёмник остановлен";
     in property <bool> device-connected: false;
     in-out property <bool> cat-photos: true;
     in-out property <bool> cat-docs: true;
     in-out property <bool> cat-messengers: true;
     in-out property <bool> max-mode-adb: false;
+    in-out property <bool> cat-apks: false;
+    in-out property <bool> allow-root: false;
+    in-out property <string> wireless-addr: "";
 
     callback scan-clicked();
+    callback connect-wireless-clicked();
+    callback start-lan-receiver-clicked();
     callback dry-run-clicked();
     callback run-clicked();
 
@@ -28,10 +36,19 @@ export component PhoneBackupPanel inherits FluentCard {
                 font-weight: 700;
                 vertical-alignment: center;
             }
-            StatusBadge {
-                text: root.device-connected ? "MTP готов" : "Нет устройства";
-                bg: root.device-connected ? Theme.success-soft : Theme.bg-hover;
-                fg: root.device-connected ? Theme.success : Theme.text-muted;
+            HorizontalLayout {
+                spacing: 6px;
+                ActionButton {
+                    text: root.max-mode-adb ? "Режим: ADB (Максимум)" : "Режим: USB-MTP";
+                    clicked => { root.max-mode-adb = !root.max-mode-adb; }
+                }
+                StatusBadge {
+                    text: root.device-connected
+                        ? (root.max-mode-adb ? "ADB готов" : "MTP готов")
+                        : "Нет устройства";
+                    bg: root.device-connected ? Theme.success-soft : Theme.bg-hover;
+                    fg: root.device-connected ? Theme.success : Theme.text-muted;
+                }
             }
         }
 
@@ -58,10 +75,54 @@ export component PhoneBackupPanel inherits FluentCard {
             }
         }
 
+        if root.max-mode-adb : VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 6px;
+                ActionButton {
+                    text: root.cat-apks ? "APK/OBB: ✓" : "APK/OBB: —";
+                    clicked => { root.cat-apks = !root.cat-apks; }
+                }
+                ActionButton {
+                    text: root.allow-root ? "Root /data/data: ✓" : "Root /data/data: —";
+                    danger: root.allow-root;
+                    clicked => { root.allow-root = !root.allow-root; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 30px;
+                    border-radius: 6px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: parent.height;
+                        text <=> root.wireless-addr;
+                        color: Theme.text-main;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                ActionButton {
+                    text: "Подкл. Wi-Fi ADB";
+                    clicked => { root.connect-wireless-clicked(); }
+                }
+            }
+            Text {
+                text: "Wireless ADB (IP:ПОРТ). На Android 12–15+ системный adb backup ограничен; /data/data доступен только при реальном Root (su / adb root).";
+                color: Theme.text-muted;
+                font-size: 10px;
+                wrap: word-wrap;
+            }
+        }
+
         Text {
-            text: root.max-mode-adb
-                ? "Режим: Максимум (ADB / Root — будет подключён на Шаге 3; на Android 12–15+ adb backup ограничен)."
-                : "Режим: USB-MTP без Root и отладки • кэши мессенджеров пропускаются автоматически.";
+            text: root.diag-note;
             color: Theme.text-muted;
             font-size: 10px;
             wrap: word-wrap;
@@ -70,7 +131,7 @@ export component PhoneBackupPanel inherits FluentCard {
         HorizontalLayout {
             spacing: 6px;
             ActionButton {
-                text: "Обновить USB-MTP";
+                text: root.max-mode-adb ? "Обновить ADB" : "Обновить USB-MTP";
                 clicked => { root.scan-clicked(); }
             }
             ActionButton {
@@ -81,6 +142,28 @@ export component PhoneBackupPanel inherits FluentCard {
                 text: "▶ Бэкап телефона";
                 primary: true;
                 clicked => { root.run-clicked(); }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+            Text {
+                horizontal-stretch: 1;
+                text: root.lan-status-text;
+                color: Theme.text-muted;
+                font-size: 10px;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            ActionButton {
+                text: "Принять по Wi-Fi LAN (PIN)";
+                clicked => { root.start-lan-receiver-clicked(); }
             }
         }
     }

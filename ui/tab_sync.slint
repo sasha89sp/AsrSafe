@@ -30,10 +30,16 @@ export component TabSync inherits Flickable {
     in property <string> usb-status-text: "Ожидание USB";
     in property <bool> usb-connected: false;
     in property <string> phone-status-text: "Нажмите «Обновить USB-MTP»";
+    in property <string> phone-diag-note: "Режим: USB-MTP без Root и отладки • кэши мессенджеров пропускаются автоматически.";
+    in property <string> lan-status-text: "Wi-Fi LAN: приёмник остановлен";
     in property <bool> phone-connected: false;
     in-out property <bool> phone-cat-photos: true;
     in-out property <bool> phone-cat-docs: true;
     in-out property <bool> phone-cat-messengers: true;
+    in-out property <bool> phone-adb-mode: false;
+    in-out property <bool> phone-cat-apks: false;
+    in-out property <bool> phone-allow-root: false;
+    in-out property <string> phone-wireless-addr: "";
 
     in property <bool> vault-unlocked: false;
     in property <string> vault-status-text: "Закрыто";
@@ -64,6 +70,8 @@ export component TabSync inherits Flickable {
     callback delete-task();
     callback next-task();
     callback phone-scan();
+    callback phone-connect-wireless();
+    callback phone-start-lan-receiver();
     callback phone-dry-run();
     callback phone-run();
 
@@ -247,11 +255,19 @@ export component TabSync inherits Flickable {
 
         if root.is-windows : PhoneBackupPanel {
             status-text: root.phone-status-text;
+            diag-note: root.phone-diag-note;
+            lan-status-text: root.lan-status-text;
             device-connected: root.phone-connected;
             cat-photos <=> root.phone-cat-photos;
             cat-docs <=> root.phone-cat-docs;
             cat-messengers <=> root.phone-cat-messengers;
+            max-mode-adb <=> root.phone-adb-mode;
+            cat-apks <=> root.phone-cat-apks;
+            allow-root <=> root.phone-allow-root;
+            wireless-addr <=> root.phone-wireless-addr;
             scan-clicked => { root.phone-scan(); }
+            connect-wireless-clicked => { root.phone-connect-wireless(); }
+            start-lan-receiver-clicked => { root.phone-start-lan-receiver(); }
             dry-run-clicked => { root.phone-dry-run(); }
             run-clicked => { root.phone-run(); }
         }

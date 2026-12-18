@@ -41,5 +41,10 @@
 - **Категории:** Фото/Видео (`DCIM/`, `Pictures/`, `Movies/`), Документы/Загрузки, Медиа мессенджеров (с фильтрацией `Cache`/`Thumbnails`/`.thumbnails`), Контакты `.vcf`, SMS и журнал звонков (где разрешено), APK/split-APK/OBB (опционально), данные `/data/data` (только Root).
 - **Инкремент и БД (схема v2):** единый read-only трейт `BackupSource`, таблицы `phone_devices`, `phone_file_index`, `phone_packages`, сравнение по `(device_id, relative_path, size_bytes, mtime_unix)` без повторного хеширования 100 ГБ по MTP/ADB.
 - **Windows USB-MTP (Шаг 2):** нативный `MtpBackupSource` (`platform/src/windows/mtp.rs` поверх WPD COM `GENERIC_READ`/`STGM_READ`), автопроверка блокировки экрана/зарядки, `Dry-Run` и панель `ui/phone_panel.slint` (только на Windows).
+- **Windows USB/Wireless ADB — Максимальный режим (Шаг 3):** `infra/src/phone_adb/` (`AdbClient`, `AdbBackupSource`, `AdbRunner`), списки пакетов и версий (`phone_packages`), split-APK/OBB (с точным размером через `stat -c '%s'`), диагностические JSON-выгрузки (`_exports/packages.json`, `_exports/diagnostics.json`), честная диагностика ограничений `adb backup` на Android 12–15+ и опциональный read-only Root-режим (`/data/data/<pkg>.tar`, размер через `wc -c`).
+- **Wi-Fi LAN-мост (Шаг 4):** `infra/src/phone_lan/` (UDP-маяк обнаружения `45821` / ручной `IP:PORT`, шифрованный канал `X25519 + одноразовый 6-значный PIN + ChaCha20-Poly1305` по ADR-019, докачка `.part` по смещению и проверка `SHA-256`).
+- **Автономный бэкап на Android (Шаг 5):** Kotlin-экспортёр `AsrSafeDeviceExporter.kt` (батарея, Wi-Fi, зарядка, температура, разрешения, контакты `.vcf`, SMS/звонки, список пакетов и APK/OBB через файловый мост `device_bridge/`), `AndroidPhoneSource` (`platform/src/android/phone_source.rs`), защитные пороги `DeviceHealthState::evaluate_guards` (`<20%` батареи, `≥43°C`, Wi-Fi-only, зарядка), удержание `PARTIAL_WAKE_LOCK` и панель `ui/android_backup_panel.slint` (только на Android).
+
+
 
 

@@ -99,6 +99,31 @@ pub fn open_mtp_source(
     ))
 }
 
+pub fn read_device_health() -> Result<crate::common::DeviceHealthState, String> {
+    let paths = resolve_paths();
+    crate::android_phone_source::read_device_health(&paths.data_dir)
+}
+
+pub fn request_kotlin_export() -> Result<(), String> {
+    let paths = resolve_paths();
+    crate::android_phone_source::request_kotlin_export(&paths.data_dir)
+}
+
+pub fn open_android_phone_source(
+    include_obb: bool,
+) -> Result<Box<dyn asrsafe_core::BackupSource>, asrsafe_core::BackupSourceError> {
+    let paths = resolve_paths();
+    let health = read_device_health().unwrap_or_default();
+    let sdcard = PathBuf::from("/sdcard");
+    Ok(Box::new(crate::android_phone_source::AndroidPhoneSource::new(
+        paths.data_dir,
+        sdcard,
+        include_obb,
+        health.has_root,
+        health.android_sdk,
+    )))
+}
+
 fn count_proc_fds() -> u64 {
     std::fs::read_dir("/proc/self/fd")
         .map(|it| it.count() as u64)
