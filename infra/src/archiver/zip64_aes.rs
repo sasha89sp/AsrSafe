@@ -40,12 +40,11 @@ pub fn pack_streaming_batch(
         fs::create_dir_all(parent)?;
     }
 
-    let mut out_file = File::create(to_long_path(output_zip_path))?;
+    let out_file = File::create(to_long_path(output_zip_path))?;
     let mut packed_files = Vec::new();
     let mut skipped_files = Vec::new();
 
-    {
-        let mut zip = ZipWriter::new_stream(&mut out_file);
+    let mut zip = ZipWriter::new(out_file);
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored)
             .large_file(true);
@@ -103,8 +102,7 @@ pub fn pack_streaming_batch(
 
         tar_builder.finish()?;
         drop(tar_builder);
-        let _ = zip.finish()?;
-    }
+        let mut out_file = zip.finish()?;
 
     out_file.flush()?;
     if fsync_output {
@@ -135,12 +133,11 @@ pub fn pack_streaming_batch_from_source(
         fs::create_dir_all(parent)?;
     }
 
-    let mut out_file = File::create(to_long_path(output_zip_path))?;
+    let out_file = File::create(to_long_path(output_zip_path))?;
     let mut packed_files = Vec::new();
     let mut skipped_files = Vec::new();
 
-    {
-        let mut zip = ZipWriter::new_stream(&mut out_file);
+    let mut zip = ZipWriter::new(out_file);
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored)
             .large_file(true);
@@ -196,8 +193,7 @@ pub fn pack_streaming_batch_from_source(
 
         tar_builder.finish()?;
         drop(tar_builder);
-        let _ = zip.finish()?;
-    }
+        let mut out_file = zip.finish()?;
 
     out_file.flush()?;
     if fsync_output {
@@ -233,10 +229,13 @@ pub fn unpack_batch(
 
     let tar_bytes = match password {
         Some(pwd) if !pwd.is_empty() => {
-            let entry_result = archive.by_index_decrypt(0, pwd.as_bytes())?;
-            let mut zip_file = entry_result.map_err(|_| ArchiverError::InvalidPassword)?;
+            let mut zip_file = archive
+                .by_index_decrypt(0, pwd.as_bytes())
+                .map_err(|_| ArchiverError::InvalidPassword)?;
             let mut buf = Vec::new();
-            zip_file.read_to_end(&mut buf)?;
+            zip_file
+                .read_to_end(&mut buf)
+                .map_err(|_| ArchiverError::InvalidPassword)?;
             buf
         }
         _ => {

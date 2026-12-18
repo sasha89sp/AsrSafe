@@ -37,7 +37,10 @@ pub fn spawn_lan_receiver(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
         let res = tokio::task::spawn_blocking(move || -> Result<String, String> {
             let pin = generate_pairing_pin();
             let ts = Utc::now().format("%Y%m%d_%H%M%S").to_string();
-            let dest_dir = paths.data_dir.join("LastRun").join(format!("lan_inbox_{ts}"));
+            let dest_dir = paths
+                .data_dir
+                .join("LastRun")
+                .join(format!("lan_inbox_{ts}"));
             let bind_primary: SocketAddr = "0.0.0.0:45822".parse().map_err(|e| format!("{e}"))?;
             let bind_fallback: SocketAddr = "0.0.0.0:0".parse().map_err(|e| format!("{e}"))?;
 
@@ -63,9 +66,8 @@ pub fn spawn_lan_receiver(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
             let beacon = LanBeacon::new(device_id, "AsrSafe PC", "Windows", port);
             let _ = send_beacon(&beacon, bcast);
 
-            let wait_msg = format!(
-                "LAN-приёмник активен (порт {port}) • PIN: {pin} • ожидание телефона..."
-            );
+            let wait_msg =
+                format!("LAN-приёмник активен (порт {port}) • PIN: {pin} • ожидание телефона...");
             ui_update(&weak_cb, move |win| {
                 win.set_lan_status_text(wait_msg.clone().into());
                 win.set_toast_text(wait_msg.into());
@@ -208,13 +210,13 @@ pub fn spawn_android_backup_cloud(
     charging_only: bool,
     include_obb: bool,
 ) {
-    use std::collections::HashSet;
     use asrsafe_core::{PhoneFileRecord, PhoneSyncState, SourceEntry};
     use asrsafe_infra::archiver::{
         write_encrypted_index, write_manifest, write_restore_readme, BackupIndex, IndexEntry,
         INDEX_ZIP_NAME, MANIFEST_NAME, README_RESTORE_NAME,
     };
     use asrsafe_infra::pack_streaming_batch_from_source;
+    use std::collections::HashSet;
 
     ui_update(&weak, |win| {
         win.set_active_tab(1);

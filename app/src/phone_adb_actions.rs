@@ -359,7 +359,10 @@ pub fn spawn_adb_backup(
             }
 
             let ts = Utc::now().format("%Y%m%d_%H%M%S").to_string();
-            let out_dir = paths.data_dir.join("LastRun").join(format!("phone_adb_{ts}"));
+            let out_dir = paths
+                .data_dir
+                .join("LastRun")
+                .join(format!("phone_adb_{ts}"));
             fs::create_dir_all(&out_dir).map_err(|e| BackupSourceError::Io(e.to_string()))?;
             let batch_name = "Batch_001.zip".to_string();
             let batch_path = out_dir.join(&batch_name);
@@ -398,7 +401,11 @@ pub fn spawn_adb_backup(
             let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), pwd.is_some());
             let _ = write_manifest(
                 &out_dir.join(MANIFEST_NAME),
-                &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
+                &[(
+                    batch_name.clone(),
+                    packed.archive_sha256.clone(),
+                    packed.archive_size_bytes,
+                )],
             );
 
             let packed_set: HashSet<&str> =
@@ -423,7 +430,11 @@ pub fn spawn_adb_backup(
                 let _ = st.replace_phone_file_index(&dev_key, &next_index);
             }
 
-            let root_info = if source.device().has_root { "Root" } else { "без Root" };
+            let root_info = if source.device().has_root {
+                "Root"
+            } else {
+                "без Root"
+            };
             Ok(format!(
                 "ADB-бэкап ({root_info}) завершён: {} файлов (пропущено: {}, пакетов: {}) • {}",
                 packed.packed_files.len(),

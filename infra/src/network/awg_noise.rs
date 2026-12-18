@@ -19,7 +19,7 @@ use blake2::digest::consts::U16;
 use blake2::digest::{FixedOutput, KeyInit as MacKeyInit, Update};
 use blake2::{Blake2s256, Blake2sMac, Digest};
 use chacha20poly1305::aead::{Aead, Payload};
-use chacha20poly1305::{ChaCha20Poly1305, KeyInit as AeadKeyInit, Nonce};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use rand::rngs::OsRng;
 use thiserror::Error;
 use x25519_dalek::{PublicKey, StaticSecret};

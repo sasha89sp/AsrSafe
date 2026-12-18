@@ -274,11 +274,12 @@ impl CloudTransport for TeraBoxTransport {
     ) -> BoxFuture<'a, Result<(), CloudError>> {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
-            let (total_size, block_md5s) = Self::compute_block_md5s(local_path).await?;
-            let block_list_json = serde_json::to_string(&block_md5s)
-                .map_err(|e| CloudError::Parse(e.to_string()))?;
+            let block_list_json =
+                serde_json::to_string(&block_md5s).map_err(|e| CloudError::Parse(e.to_string()))?;
 
-            let upload_host = self.locate_upload_host(&host, &js_token, remote_path).await?;
+            let upload_host = self
+                .locate_upload_host(&host, &js_token, remote_path)
+                .await?;
 
             let pre_url = format!("https://{host}/api/precreate?app_id=250528&jsToken={js_token}");
             let pre_body = format!(
@@ -305,8 +306,10 @@ impl CloudTransport for TeraBoxTransport {
             let mut file = tokio::fs::File::open(local_path).await?;
             let mut buf = vec![0u8; TERABOX_CHUNK_SIZE];
             for (partseq, expected_md5) in block_md5s.iter().enumerate() {
-                file.seek(std::io::SeekFrom::Start((partseq * TERABOX_CHUNK_SIZE) as u64))
-                    .await?;
+                file.seek(std::io::SeekFrom::Start(
+                    (partseq * TERABOX_CHUNK_SIZE) as u64,
+                ))
+                .await?;
                 let n = file.read(&mut buf).await?;
                 let chunk = &buf[..n];
                 if &hex::encode(Md5::digest(chunk)) != expected_md5 {
@@ -323,7 +326,10 @@ impl CloudTransport for TeraBoxTransport {
                     .post(&up_url)
                     .header("Cookie", self.cookie_header())
                     .header("Referer", format!("https://{host}/main"))
-                    .header("Content-Type", format!("multipart/form-data; boundary={boundary}"))
+                    .header(
+                        "Content-Type",
+                        format!("multipart/form-data; boundary={boundary}"),
+                    )
                     .body(build_multipart_chunk(&boundary, chunk))
                     .send()
                     .await?

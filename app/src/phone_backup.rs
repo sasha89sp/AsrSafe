@@ -163,7 +163,8 @@ pub fn spawn_phone_dry_run(
     ctx.runtime.spawn(async move {
         let store = Arc::clone(&ctx.store);
         let res = tokio::task::spawn_blocking(move || -> Result<String, String> {
-            let source = asrsafe_platform::open_mtp_source(&device_id).map_err(|e| e.to_string())?;
+            let source =
+                asrsafe_platform::open_mtp_source(&device_id).map_err(|e| e.to_string())?;
             let all = source.list_entries().map_err(|e| e.to_string())?;
             let filtered = filter_entries_for_preset(&all, &preset);
             let prev = store
@@ -306,7 +307,11 @@ pub fn spawn_phone_backup(
             let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), pwd.is_some());
             let _ = write_manifest(
                 &out_dir.join(MANIFEST_NAME),
-                &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
+                &[(
+                    batch_name.clone(),
+                    packed.archive_sha256.clone(),
+                    packed.archive_size_bytes,
+                )],
             );
 
             // Сохраняем новый снимок индекса только для успешно упакованных файлов
@@ -380,7 +385,10 @@ pub fn bind_phone_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         ui.on_phone_scan(move || {
-            let adb_mode = weak.upgrade().map(|w| w.get_phone_adb_mode()).unwrap_or(false);
+            let adb_mode = weak
+                .upgrade()
+                .map(|w| w.get_phone_adb_mode())
+                .unwrap_or(false);
             if adb_mode {
                 crate::phone_adb_actions::spawn_adb_scan(weak.clone(), Arc::clone(&c));
             } else {

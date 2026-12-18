@@ -148,7 +148,10 @@ mod tests {
     #[test]
     fn extracts_jstoken_and_classifies_errnos() {
         let html = r#"<script>window.yunData = {}; eval(decodeURIComponent("fn%28%22ABCDEF1234567890XYZ%22%29"));</script>"#;
-        assert_eq!(extract_js_token(html).as_deref(), Some("ABCDEF1234567890XYZ"));
+        assert_eq!(
+            extract_js_token(html).as_deref(),
+            Some("ABCDEF1234567890XYZ")
+        );
         assert_eq!(classify_errno(-6), TeraBoxErrno::SessionExpired);
         assert_eq!(classify_errno(111), TeraBoxErrno::JsTokenInvalid);
         assert_eq!(classify_errno(-8), TeraBoxErrno::AlreadyExists);

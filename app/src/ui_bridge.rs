@@ -166,17 +166,13 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         let s = Arc::clone(&sel);
         ui.on_start_queue(move || {
             let Some(window) = weak.upgrade() else { return };
-            let task_id = s
-                .lock()
-                .ok()
-                .and_then(|g| g.active_task_id)
-                .or_else(|| {
-                    c.store
-                        .lock()
-                        .ok()
-                        .and_then(|st| st.list_tasks().ok())
-                        .and_then(|list| list.first().map(|t| t.id))
-                });
+            let task_id = s.lock().ok().and_then(|g| g.active_task_id).or_else(|| {
+                c.store
+                    .lock()
+                    .ok()
+                    .and_then(|st| st.list_tasks().ok())
+                    .and_then(|list| list.first().map(|t| t.id))
+            });
             let Some(tid) = task_id else {
                 window.set_queue_stage_text(
                     "Сначала добавьте задачу на вкладке «Задачи и Облака»".into(),

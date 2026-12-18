@@ -55,8 +55,8 @@ pub fn write_encrypted_index(
         fs::create_dir_all(parent)?;
     }
     let json = serde_json::to_vec_pretty(index)?;
-    let mut file = File::create(to_long_path(output_path))?;
-    let mut zip = ZipWriter::new_stream(&mut file);
+    let file = File::create(to_long_path(output_path))?;
+    let mut zip = ZipWriter::new(file);
 
     let mut opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     if let Some(pwd) = password {
@@ -67,7 +67,7 @@ pub fn write_encrypted_index(
 
     zip.start_file(INDEX_JSON_ENTRY, opts)?;
     zip.write_all(&json)?;
-    let _ = zip.finish()?;
+    let mut file = zip.finish()?;
     file.flush()?;
     Ok(())
 }
@@ -80,10 +80,12 @@ pub fn read_encrypted_index(
     let mut archive = ZipArchive::new(file)?;
     let raw = match password {
         Some(pwd) if !pwd.is_empty() => {
-            let entry = archive.by_index_decrypt(0, pwd.as_bytes())?;
-            let mut zf = entry.map_err(|_| ArchiverError::InvalidPassword)?;
+            let mut zf = archive
+                .by_index_decrypt(0, pwd.as_bytes())
+                .map_err(|_| ArchiverError::InvalidPassword)?;
             let mut buf = Vec::new();
-            zf.read_to_end(&mut buf)?;
+            zf.read_to_end(&mut buf)
+                .map_err(|_| ArchiverError::InvalidPassword)?;
             buf
         }
         _ => {

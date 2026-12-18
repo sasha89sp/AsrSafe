@@ -138,7 +138,10 @@ impl RotationGuard {
 pub enum CloudLockStatus {
     Free,
     HeldBySelf,
-    HeldByOther { device_id: String, expires_in_secs: u64 },
+    HeldByOther {
+        device_id: String,
+        expires_in_secs: u64,
+    },
 }
 
 #[cfg(test)]
@@ -161,13 +164,19 @@ mod tests {
     #[test]
     fn queue_supports_interrupt_and_resume() {
         let mut q = QueueStateMachine::new(53);
-        assert_eq!(q.transition(QueueAction::Start).unwrap(), QueueState::Running);
+        assert_eq!(
+            q.transition(QueueAction::Start).unwrap(),
+            QueueState::Running
+        );
         q.completed_batches = 14;
         assert_eq!(
             q.transition(QueueAction::Interrupt).unwrap(),
             QueueState::Interrupted
         );
-        assert_eq!(q.transition(QueueAction::Start).unwrap(), QueueState::Running);
+        assert_eq!(
+            q.transition(QueueAction::Start).unwrap(),
+            QueueState::Running
+        );
         assert_eq!(q.progress_percent(), 26);
     }
 }
