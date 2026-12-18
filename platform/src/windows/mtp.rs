@@ -308,7 +308,7 @@ impl MtpBackupSource {
                             .unwrap_or(0);
                         let mtime_unix = vals
                             .GetFloatValue(&WPD_OBJECT_DATE_MODIFIED)
-                            .map(ole_date_to_unix)
+                            .map(|d| ole_date_to_unix(f64::from(d)))
                             .unwrap_or(0);
                         id_map.insert(rel.clone(), obj_id);
                         out.push(SourceEntry {

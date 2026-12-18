@@ -18,20 +18,23 @@ completed:
   - Этап 5 (Android APK): общий запуск вынесен в app/src/lib.rs (cdylib + android_main для backend-android-activity-06), создан Gradle-проект android/ (MainActivity с ASRSAFE_FILES_DIR, AsrSafeForegroundService с PARTIAL_WAKE_LOCK через FileObserver на .wake_lock_active, AndroidManifest.xml, adaptive icons), обновлён .github/workflows/android.yml для сборки app-debug.apk
   - Модуль бэкапа Android (Шаги 1–5): полностью реализованы ядро/SQLite v2, Windows USB-MTP (WPD COM), USB/Wireless ADB (Максимальный режим + Root), шифрованный Wi-Fi LAN-мост (X25519 + 6-значный PIN + ChaCha20-Poly1305 + докачка + SHA-256) и автономный Android On-Device мост (Kotlin + Rust + Slint + защитные пороги батареи/температуры/Wi-Fi/зарядки)
   - Финализация: исправлен ключ шифрования (archive.password) в phone_backup.rs и phone_adb_actions.rs, добавлена прямая отправка Android → Облако (spawn_android_backup_cloud), настроена опциональная подпись app-release.apk в Gradle/android.yml (ANDROID_KEYSTORE_*) и актуализирован BUGS.md
+  - Правки под CI (Slint 1.19.1 + rustfmt): исправлен `InputType.password`/`InputType.text` в ui/tab_sync.slint, заменено устаревшее `viewport-height` на `content-height` в ui/*.slint, отформатированы модули infra/platform/app под max_width=100, тесты ADB вынесены в infra/src/phone_adb/source_tests.rs (<500 строк)
+  - Правки под Windows CI: устранена петля привязок `compact-mode` в ui/main.slint (`x/y/width/height` на корневом VerticalLayout), добавлены фичи `Win32_Graphics_Gdi` (WNDCLASSW/RegisterClassW) и `Win32_Security` (CreateMutexW) для `windows-sys` в Cargo.toml, добавлено приведение `f64::from(d)` для `GetFloatValue` в platform/src/windows/mtp.rs
+  - Комплексное форматирование под cargo fmt (max_width=100): решены расхождения в `infra/src/network/proxy.rs` (auth decode), `infra/src/phone_adb/mod.rs` (экспорт parser), `infra/src/lib.rs`, `infra/src/logging.rs`, `infra/src/db/` (lock, mod), `infra/src/explorer.rs`, `infra/src/archiver/zip64_aes.rs`, `infra/src/cloud/` (mod, webdav, terabox, gdrive, dropbox), `infra/src/network/` (amneziawg, awg_noise), `core/src/` (portability, archive_plan, state_machine), `app/src/pipeline.rs`
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
-  ci_pending_first_github_push: true
+  ci_pending_github_rerun: true
   web_preview_status: passed
-  files_scanned: 79
-  max_file_lines: 492
+  files_scanned: 80
+  max_file_lines: 496
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 
 next_step:
   stage: github_ci_validation
   actions:
-    - Отправить репозиторий на GitHub и проверить зелёный прогон ci.yml, release.yml (Windows portable .exe) и android.yml (app-debug.apk)
+    - Перезапустить CI (push): при падении cargo fmt --all -- --check скачать View raw logs для полного списка diff или выполнить cargo fmt --all локально, затем проверить clippy и nextest
 
 android_backup_roadmap:
   stack_constraint: "Только Rust, Slint и Kotlin (0% WebView/Electron/Java/JS/TS; зафиксировано в ADR-016)"

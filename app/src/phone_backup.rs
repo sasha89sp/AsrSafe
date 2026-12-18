@@ -54,7 +54,10 @@ pub fn build_preset(photos: bool, docs: bool, messengers: bool) -> PhoneBackupPr
     }
 }
 
-fn filter_entries_for_preset(entries: &[SourceEntry], preset: &PhoneBackupPreset) -> Vec<SourceEntry> {
+fn filter_entries_for_preset(
+    entries: &[SourceEntry],
+    preset: &PhoneBackupPreset,
+) -> Vec<SourceEntry> {
     let roots = preset.resolved_roots();
     entries
         .iter()
@@ -73,7 +76,11 @@ fn filter_entries_for_preset(entries: &[SourceEntry], preset: &PhoneBackupPreset
         .collect()
 }
 
-fn source_entries_to_records(device_id: &str, entries: &[SourceEntry], batch: &str) -> Vec<PhoneFileRecord> {
+fn source_entries_to_records(
+    device_id: &str,
+    entries: &[SourceEntry],
+    batch: &str,
+) -> Vec<PhoneFileRecord> {
     entries
         .iter()
         .map(|e| PhoneFileRecord {
@@ -98,7 +105,11 @@ pub fn spawn_phone_scan(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
                     if let Ok(store) = ctx.store.lock() {
                         let _ = store.upsert_phone_device(&first);
                     }
-                    let label = format!("{} ({} • read-only)", first.model, first.transport.label_ru());
+                    let label = format!(
+                        "{} ({} • read-only)",
+                        first.model,
+                        first.transport.label_ru()
+                    );
                     let id = first.device_id;
                     ui_update(&weak, move |win| {
                         win.set_phone_device_id(id.into());
@@ -108,7 +119,9 @@ pub fn spawn_phone_scan(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
                 } else {
                     ui_update(&weak, |win| {
                         win.set_phone_device_id("".into());
-                        win.set_phone_status_text("Смартфон не найден (проверьте кабель и режим MTP)".into());
+                        win.set_phone_status_text(
+                            "Смартфон не найден (проверьте кабель и режим MTP)".into(),
+                        );
                     });
                 }
             }
@@ -260,7 +273,9 @@ pub fn spawn_phone_backup(
             let batch_path = out_dir.join(&batch_name);
 
             ui_update(&weak_cb, move |win| {
-                win.set_queue_stage_text("Android USB-MTP: потоковая упаковка ZIP64 + AES-256...".into());
+                win.set_queue_stage_text(
+                    "Android USB-MTP: потоковая упаковка ZIP64 + AES-256...".into(),
+                );
                 win.set_queue_current_batch("Batch_001.zip".into());
                 win.set_queue_progress(0.45);
                 win.set_queue_progress_label("45%".into());

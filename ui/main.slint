@@ -189,6 +189,10 @@ export component MainWindow inherits Window {
     property <bool> compact-mode: root.width < 520px || root.is-android;
 
     VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
         // Верхняя панель заголовка
         Rectangle {
             height: 40px;

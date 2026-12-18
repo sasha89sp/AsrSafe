@@ -35,7 +35,10 @@ pub struct TeraBoxTransport {
 }
 
 impl TeraBoxTransport {
-    pub fn new(ndus_cookie: impl Into<String>, base_host: Option<&str>) -> Result<Self, CloudError> {
+    pub fn new(
+        ndus_cookie: impl Into<String>,
+        base_host: Option<&str>,
+    ) -> Result<Self, CloudError> {
         Self::new_with_proxy(ndus_cookie, base_host, None)
     }
 
@@ -199,7 +202,10 @@ impl CloudTransport for TeraBoxTransport {
         })
     }
 
-    fn list_dir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
+    fn list_dir<'a>(
+        &'a self,
+        remote_dir: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
             let url = format!(

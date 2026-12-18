@@ -152,7 +152,8 @@ pub fn spawn_backup_pipeline(
             .unwrap_or_default();
 
         if !prev_cache.is_empty() {
-            let current_set: HashSet<&str> = files.iter().map(|f| f.relative_path.as_str()).collect();
+            let current_set: HashSet<&str> =
+                files.iter().map(|f| f.relative_path.as_str()).collect();
             let missing_count = prev_cache
                 .iter()
                 .filter(|r| !current_set.contains(r.relative_path.as_str()))
@@ -216,8 +217,9 @@ pub fn spawn_backup_pipeline(
             if let Ok(json) = lock.to_json() {
                 let _ = tokio::fs::write(&lock_path, json).await;
                 let _ = transport.mkdir(&remote_root).await;
+                let remote_lock = format!("{remote_root}/{LOCK_FILE_NAME}");
                 let _ = transport
-                    .upload_chunked_resumable(&lock_path, &format!("{remote_root}/{LOCK_FILE_NAME}"))
+                    .upload_chunked_resumable(&lock_path, &remote_lock)
                     .await;
             }
         }

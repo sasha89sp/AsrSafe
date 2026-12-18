@@ -338,7 +338,8 @@ impl NoiseInitiatorState {
         if tag != expected_tag || ack_idx != self.sender_index {
             return Err(AwgCryptoError::AeadFailure);
         }
-        let expected_mac1 = blake2s_mac16(&mac1_key_for_peer(&self.static_public_bytes), &msg[..60]);
+        let key = mac1_key_for_peer(&self.static_public_bytes);
+        let expected_mac1 = blake2s_mac16(&key, &msg[..60]);
         if expected_mac1 != msg[60..76] {
             return Err(AwgCryptoError::BadMac1);
         }

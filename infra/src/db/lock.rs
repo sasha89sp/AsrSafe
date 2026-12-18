@@ -20,7 +20,11 @@ pub struct CloudLockFile {
 }
 
 impl CloudLockFile {
-    pub fn acquire(device_id: impl Into<String>, platform: impl Into<String>, timeout_secs: i64) -> Self {
+    pub fn acquire(
+        device_id: impl Into<String>,
+        platform: impl Into<String>,
+        timeout_secs: i64,
+    ) -> Self {
         let now = Utc::now();
         let ttl = timeout_secs.max(30);
         Self {

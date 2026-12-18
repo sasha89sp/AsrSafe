@@ -19,7 +19,11 @@ pub struct WebDavTransport {
 }
 
 impl WebDavTransport {
-    pub fn new(base_url: impl Into<String>, username: impl Into<String>, password: impl Into<String>) -> Result<Self, CloudError> {
+    pub fn new(
+        base_url: impl Into<String>,
+        username: impl Into<String>,
+        password: impl Into<String>,
+    ) -> Result<Self, CloudError> {
         Self::new_with_proxy(base_url, username, password, None)
     }
 
@@ -88,7 +92,10 @@ impl CloudTransport for WebDavTransport {
         })
     }
 
-    fn list_dir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
+    fn list_dir<'a>(
+        &'a self,
+        remote_dir: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
             let method = Method::from_bytes(b"PROPFIND")
                 .map_err(|e| CloudError::Parse(e.to_string()))?;

@@ -114,7 +114,10 @@ impl CloudTransport for DropboxTransport {
         })
     }
 
-    fn list_dir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
+    fn list_dir<'a>(
+        &'a self,
+        remote_dir: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
             let url = format!("{DBX_API}/files/list_folder");
             let body = json!({ "path": Self::normalize_path(remote_dir) });

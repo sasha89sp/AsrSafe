@@ -137,8 +137,10 @@ pub fn spawn_adb_scan(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
             let Some(first) = devices.first() else {
                 return Ok((
                     String::new(),
-                    "ADB-устройства не найдены (включите отладку по USB или Wireless ADB)".to_string(),
-                    "Проверьте, что установлен Android Platform-Tools (adb) или положите adb.exe рядом с AsrSafe.".to_string(),
+                    "ADB-устройства не найдены (включите отладку по USB или Wireless ADB)"
+                        .to_string(),
+                    "Проверьте, что установлен Android Platform-Tools (adb) или положите adb.exe рядом с AsrSafe."
+                        .to_string(),
                 ));
             };
             if first.state == AdbDeviceState::Unauthorized {
@@ -363,7 +365,9 @@ pub fn spawn_adb_backup(
             let batch_path = out_dir.join(&batch_name);
 
             ui_update(&weak_cb, move |win| {
-                win.set_queue_stage_text("Android ADB: потоковая упаковка ZIP64 + AES-256...".into());
+                win.set_queue_stage_text(
+                    "Android ADB: потоковая упаковка ZIP64 + AES-256...".into(),
+                );
                 win.set_queue_current_batch("Batch_001.zip".into());
                 win.set_queue_progress(0.45);
                 win.set_queue_progress_label("45%".into());
@@ -397,7 +401,8 @@ pub fn spawn_adb_backup(
                 &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
             );
 
-            let packed_set: HashSet<&str> = packed.packed_files.iter().map(String::as_str).collect();
+            let packed_set: HashSet<&str> =
+                packed.packed_files.iter().map(String::as_str).collect();
             let mut next_index = prev;
             next_index.retain(|r| !packed_set.contains(r.relative_path.as_str()));
             for e in &pending {

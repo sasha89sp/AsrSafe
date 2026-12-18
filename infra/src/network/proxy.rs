@@ -135,8 +135,16 @@ impl ProxyConfig {
         let (username, password) = match auth_part {
             Some(a) => match a.split_once(':') {
                 Some((u, p)) => (
-                    Some(urlencoding::decode(u).map(|c| c.into_owned()).unwrap_or_else(|_| u.to_string())),
-                    Some(urlencoding::decode(p).map(|c| c.into_owned()).unwrap_or_else(|_| p.to_string())),
+                    Some(
+                        urlencoding::decode(u)
+                            .map(|c| c.into_owned())
+                            .unwrap_or_else(|_| u.to_string()),
+                    ),
+                    Some(
+                        urlencoding::decode(p)
+                            .map(|c| c.into_owned())
+                            .unwrap_or_else(|_| p.to_string()),
+                    ),
                 ),
                 None => (Some(a.to_string()), None),
             },

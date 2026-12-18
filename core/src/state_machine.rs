@@ -54,9 +54,10 @@ impl QueueStateMachine {
 
     pub fn transition(&mut self, action: QueueAction) -> Result<QueueState, String> {
         let next = match (self.state, action) {
-            (QueueState::Idle | QueueState::Interrupted | QueueState::Completed, QueueAction::Start) => {
-                QueueState::Running
-            }
+            (
+                QueueState::Idle | QueueState::Interrupted | QueueState::Completed,
+                QueueAction::Start,
+            ) => QueueState::Running,
             (QueueState::Running, QueueAction::Pause) => QueueState::Paused,
             (QueueState::Paused, QueueAction::Resume) => QueueState::Running,
             (QueueState::Running, QueueAction::WaitUsb) => QueueState::WaitingForUsb,
@@ -113,7 +114,11 @@ impl Default for RotationGuard {
 }
 
 impl RotationGuard {
-    pub fn evaluate(&self, total_previous_files: usize, changed_or_deleted: usize) -> RotationDecision {
+    pub fn evaluate(
+        &self,
+        total_previous_files: usize,
+        changed_or_deleted: usize,
+    ) -> RotationDecision {
         if total_previous_files == 0 {
             return RotationDecision::AllowCleanup;
         }

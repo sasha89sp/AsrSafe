@@ -19,8 +19,9 @@ pub fn init_logging(log_dir: &Path) -> Option<WorkerGuard> {
     let file_appender = tracing_appender::rolling::daily(log_dir, "asrsafe.log");
     let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
 
-    let env_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,asrsafe_core=info,asrsafe_infra=info,asrsafe_app=info"));
+    let default_filter = "info,asrsafe_core=info,asrsafe_infra=info,asrsafe_app=info";
+    let env_filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_filter));
 
     let file_layer = fmt::layer()
         .with_writer(non_blocking)

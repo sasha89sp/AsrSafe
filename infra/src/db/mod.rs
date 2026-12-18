@@ -100,7 +100,10 @@ impl SqliteStore {
         Ok(())
     }
 
-    pub fn load_settings(&self, default_device_id: &str) -> Result<Versioned<AppSettings>, DbError> {
+    pub fn load_settings(
+        &self,
+        default_device_id: &str,
+    ) -> Result<Versioned<AppSettings>, DbError> {
         let found = self.conn.query_row(
             "SELECT revision_counter, device_id, payload_json FROM settings WHERE id = 1",
             [],

@@ -70,8 +70,9 @@ impl PortablePath {
 
         for (anchor, maybe_base) in checks {
             if let Some(base) = maybe_base {
-                let norm_base = normalize_sep(base);
-                if !norm_base.is_empty() && norm.to_lowercase().starts_with(&norm_base.to_lowercase()) {
+                let norm_lower = norm.to_lowercase();
+                let base_lower = norm_base.to_lowercase();
+                if !norm_base.is_empty() && norm_lower.starts_with(&base_lower) {
                     let rest = norm[norm_base.len()..].trim_start_matches('/');
                     let display_prefix = match anchor {
                         PathAnchor::Documents => "%DOCUMENTS%",

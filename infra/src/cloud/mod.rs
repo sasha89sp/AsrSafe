@@ -54,7 +54,10 @@ pub struct RemoteEntry {
 
 pub trait CloudTransport: Send + Sync {
     fn check_quota(&self) -> BoxFuture<'_, Result<QuotaInfo, CloudError>>;
-    fn list_dir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>>;
+    fn list_dir<'a>(
+        &'a self,
+        remote_dir: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>>;
     fn mkdir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<(), CloudError>>;
     fn upload_chunked_resumable<'a>(
         &'a self,

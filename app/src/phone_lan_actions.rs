@@ -41,9 +41,19 @@ pub fn spawn_lan_receiver(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
             let bind_primary: SocketAddr = "0.0.0.0:45822".parse().map_err(|e| format!("{e}"))?;
             let bind_fallback: SocketAddr = "0.0.0.0:0".parse().map_err(|e| format!("{e}"))?;
 
-            let srv = LanReceiverHandle::spawn_single_session(bind_primary, dest_dir.clone(), pin.clone())
-                .or_else(|_| LanReceiverHandle::spawn_single_session(bind_fallback, dest_dir.clone(), pin.clone()))
-                .map_err(|e| format!("Не удалось запустить LAN-приёмник: {e}"))?;
+            let srv = LanReceiverHandle::spawn_single_session(
+                bind_primary,
+                dest_dir.clone(),
+                pin.clone(),
+            )
+            .or_else(|_| {
+                LanReceiverHandle::spawn_single_session(
+                    bind_fallback,
+                    dest_dir.clone(),
+                    pin.clone(),
+                )
+            })
+            .map_err(|e| format!("Не удалось запустить LAN-приёмник: {e}"))?;
             let port = srv.local_addr.port();
 
             // Отправляем один UDP-маяк для автообнаружения телефоном
@@ -61,7 +71,9 @@ pub fn spawn_lan_receiver(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
                 win.set_toast_text(wait_msg.into());
             });
 
-            let summary = srv.wait_result().map_err(|e| format!("LAN-сессия завершена с ошибкой: {e}"))?;
+            let summary = srv
+                .wait_result()
+                .map_err(|e| format!("LAN-сессия завершена с ошибкой: {e}"))?;
             Ok(format!(
                 "LAN-приём завершён: принято {}, уже было {}, {:.1} МБ • {}",
                 summary.files_received,
@@ -87,7 +99,9 @@ pub fn spawn_lan_receiver(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
 /// Запрашивает у Kotlin-сервиса свежий read-only снимок состояния устройства и экспортов.
 pub fn spawn_android_refresh_device(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
     ui_update(&weak, |win| {
-        win.set_android_backup_status("Запрос снимка устройства (Kotlin ForegroundService)...".into());
+        win.set_android_backup_status(
+            "Запрос снимка устройства (Kotlin ForegroundService)...".into(),
+        );
     });
 
     ctx.runtime.spawn(async move {
@@ -153,7 +167,9 @@ pub fn spawn_android_send_lan(
                 .map_err(|e| e.to_string())?;
             let entries = source.list_entries().map_err(|e| e.to_string())?;
             if entries.is_empty() {
-                return Ok("Нет доступных файлов для отправки (проверьте разрешения Android).".to_string());
+                return Ok(
+                    "Нет доступных файлов для отправки (проверьте разрешения Android).".to_string(),
+                );
             }
 
             asrsafe_platform::set_wake_lock(true);
@@ -202,7 +218,9 @@ pub fn spawn_android_backup_cloud(
 
     ui_update(&weak, |win| {
         win.set_active_tab(1);
-        win.set_queue_stage_text("Android → Облако: проверка батареи, Wi-Fi и облачного аккаунта...".into());
+        win.set_queue_stage_text(
+            "Android → Облако: проверка батареи, Wi-Fi и облачного аккаунта...".into(),
+        );
         win.set_queue_progress(0.05);
         win.set_queue_progress_label("5%".into());
     });
@@ -225,7 +243,8 @@ pub fn spawn_android_backup_cloud(
                     .find(|c| c.kind != asrsafe_core::CloudProviderKind::LocalUsb)
             });
 
-        let packed_res = tokio::task::spawn_blocking(move || -> Result<(std::path::PathBuf, String, usize, String), String> {
+        type PackOut = Result<(std::path::PathBuf, String, usize, String), String>;
+        let packed_res = tokio::task::spawn_blocking(move || -> PackOut {
             let health = asrsafe_platform::read_device_health().unwrap_or_default();
             health.evaluate_guards(wifi_only, charging_only)?;
 
@@ -302,7 +321,8 @@ pub fn spawn_android_backup_cloud(
                 &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
             );
 
-            let packed_set: HashSet<&str> = packed.packed_files.iter().map(String::as_str).collect();
+            let packed_set: HashSet<&str> =
+                packed.packed_files.iter().map(String::as_str).collect();
             let mut next_index = prev;
             next_index.retain(|r| !packed_set.contains(r.relative_path.as_str()));
             for e in &pending {
@@ -329,30 +349,52 @@ pub fn spawn_android_backup_cloud(
         let msg = match packed_res {
             Ok(Ok((out_dir, batch_name, count, ts))) => {
                 if let (Some(cloud), Some(vault)) = (cloud_account, vault_snap.as_ref()) {
-                    match crate::cloud_actions::build_cloud_transport(&cloud, vault, proxy.as_ref()) {
+                    let transport_res = crate::cloud_actions::build_cloud_transport(
+                        &cloud,
+                        vault,
+                        proxy.as_ref(),
+                    );
+                    match transport_res {
                         Ok(transport) => {
                             let remote_dir = format!("/AsrSafe/Android_{ts}");
                             let _ = transport.mkdir(&remote_dir).await;
                             let mut upload_err = None;
-                            for fname in [batch_name.as_str(), "index.zip", "manifest.txt", "README_RESTORE.txt"] {
+                            for fname in [
+                                batch_name.as_str(),
+                                "index.zip",
+                                "manifest.txt",
+                                "README_RESTORE.txt",
+                            ] {
                                 let p = out_dir.join(fname);
                                 if p.is_file() {
                                     let rpath = format!("{remote_dir}/{fname}");
-                                    if let Err(e) = transport.upload_chunked_resumable(&p, &rpath).await {
+                                    let up = transport.upload_chunked_resumable(&p, &rpath).await;
+                                    if let Err(e) = up {
                                         upload_err = Some(e.to_string());
                                         break;
                                     }
                                 }
                             }
                             match upload_err {
-                                None => format!("Android → Облако ({}) завершено: {count} файлов • {remote_dir}", cloud.name),
-                                Some(e) => format!("Пакет собран ({count} файлов), но загрузка в {} прервана: {e}", cloud.name),
+                                None => format!(
+                                    "Android → Облако ({}) завершено: {count} файлов • {remote_dir}",
+                                    cloud.name
+                                ),
+                                Some(e) => format!(
+                                    "Пакет собран ({count} файлов), но загрузка в {} прервана: {e}",
+                                    cloud.name
+                                ),
                             }
                         }
-                        Err(e) => format!("Пакет собран ({count} файлов), но транспорт облака не готов: {e}"),
+                        Err(e) => format!(
+                            "Пакет собран ({count} файлов), но транспорт облака не готов: {e}"
+                        ),
                     }
                 } else {
-                    format!("Пакет Android собран ({count} файлов) в {} — добавьте облако и откройте vault.enc для загрузки.", out_dir.display())
+                    format!(
+                        "Пакет Android собран ({count} файлов) в {} — добавьте облако и откройте vault.enc для загрузки.",
+                        out_dir.display()
+                    )
                 }
             }
             Ok(Err(e)) => e,

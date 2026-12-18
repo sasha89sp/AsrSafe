@@ -118,7 +118,8 @@ pub fn plan_batches(
             continue;
         }
 
-        if !current_files.is_empty() && current_bytes.saturating_add(file.size_bytes) > limit_bytes {
+        let next_bytes = current_bytes.saturating_add(file.size_bytes);
+        if !current_files.is_empty() && next_bytes > limit_bytes {
             let idx = batches.len() + 1;
             batches.push(PlannedBatch {
                 index: idx,

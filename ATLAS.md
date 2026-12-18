@@ -65,7 +65,8 @@
 │       ├── phone_adb/
 │       │   ├── mod.rs              # AdbClient, AdbRunner, SystemAdbRunner, Wireless ADB
 │       │   ├── parser.rs           # Чистые парсеры devices/pm/dumpsys/stat и валидаторы
-│       │   └── source.rs           # AdbBackupSource (read-only, APK/OBB, Root tar + тесты)
+│       │   ├── source.rs           # AdbBackupSource (read-only, APK/OBB, Root tar)
+│       │   └── source_tests.rs     # Модульные тесты MockAdbRunner и ZIP64-упаковки
 │       ├── phone_lan/
 │       │   ├── mod.rs              # LanReceiverHandle, send_source_over_lan, докачка, SHA-256
 │       │   ├── crypto.rs           # X25519 + 6-значный PIN + ChaCha20-Poly1305 AEAD

@@ -129,10 +129,12 @@ pub fn restore_batch_safely(
     if options.apply_inc_deletions {
         for rel in inc_deleted_files {
             let rel_path = Path::new(rel);
-            if rel_path
-                .components()
-                .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir))
-            {
+            if rel_path.components().any(|c| {
+                matches!(
+                    c,
+                    std::path::Component::ParentDir | std::path::Component::RootDir
+                )
+            }) {
                 continue;
             }
             let target = destination_dir.join(rel_path);
@@ -156,7 +158,8 @@ mod tests {
 
     #[test]
     fn manifest_parse_and_safe_restore_guard() {
-        let root = std::env::temp_dir().join(format!("asrsafe_restore_test_{}", uuid::Uuid::new_v4()));
+        let test_dir = format!("asrsafe_restore_test_{}", uuid::Uuid::new_v4());
+        let root = std::env::temp_dir().join(test_dir);
         let src = root.join("src");
         let dest = root.join("dest");
         fs::create_dir_all(&src).expect("mkdir src");

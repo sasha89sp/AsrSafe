@@ -190,8 +190,10 @@ impl AwgTunnelManager {
         Ok(packets.len())
     }
 
-    /// Отправляет обфусцированный кадр с заголовком `H1` и паддингом `S1`.
-    pub async fn send_obfuscated_initiation(&self, payload: &[u8]) -> Result<usize, AwgTunnelError> {
+    pub async fn send_obfuscated_initiation(
+        &self,
+        payload: &[u8],
+    ) -> Result<usize, AwgTunnelError> {
         let sock = self
             .socket
             .read()
@@ -264,7 +266,10 @@ impl AwgTunnelManager {
     }
 
     /// Шифрует и отправляет транспортный пакет по активной `Noise_IKpsk2`-сессии.
-    pub async fn send_encrypted_transport(&self, plaintext: &[u8]) -> Result<usize, AwgTunnelError> {
+    pub async fn send_encrypted_transport(
+        &self,
+        plaintext: &[u8],
+    ) -> Result<usize, AwgTunnelError> {
         let packet = {
             let mut guard = self.session.write().await;
             let keys = guard.as_mut().ok_or(AwgTunnelError::NotConnected)?;

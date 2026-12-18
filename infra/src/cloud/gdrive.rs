@@ -133,7 +133,10 @@ impl CloudTransport for GoogleDriveTransport {
         })
     }
 
-    fn list_dir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
+    fn list_dir<'a>(
+        &'a self,
+        remote_dir: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
             let parent_id = self.parent_folder_id(remote_dir);
             let q = format!("'{parent_id}' in parents and trashed = false");
