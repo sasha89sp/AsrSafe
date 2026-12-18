@@ -95,11 +95,13 @@ pub fn redact_secrets(input: &str) -> String {
                     let prefix_end = after + sep_offset + 1;
                     let prefix = &line[..prefix_end];
                     let tail = &line[prefix_end..];
-                    let suffix = tail
+                    let trimmed_tail = tail.trim_start();
+                    let leading_spaces = &tail[..tail.len() - trimmed_tail.len()];
+                    let suffix = trimmed_tail
                         .find([';', ' ', ',', '\t'])
-                        .map(|idx| &tail[idx..])
+                        .map(|idx| &trimmed_tail[idx..])
                         .unwrap_or("");
-                    redacted = format!("{prefix}***{suffix}");
+                    redacted = format!("{prefix}{leading_spaces}***{suffix}");
                     break;
                 }
             }
