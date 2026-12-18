@@ -108,7 +108,10 @@ impl<S: Read + Write> LanCipherChannel<S> {
     /// Серверное рукопожатие: X25519 + проверка PIN-тега клиента + ответный тег сервера.
     pub fn accept_server(mut stream: S, pin: &str) -> io::Result<Self> {
         if !is_valid_pin(pin) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Некорректный PIN"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Некорректный PIN",
+            ));
         }
         let mut magic = [0u8; 8];
         stream.read_exact(&mut magic)?;
@@ -125,7 +128,8 @@ impl<S: Read + Write> LanCipherChannel<S> {
         let server_pub = PublicKey::from(&server_secret);
         let server_pub_bytes = *server_pub.as_bytes();
         let shared = server_secret.diffie_hellman(&PublicKey::from(client_pub_bytes));
-        let keys = derive_session_keys(shared.as_bytes(), pin, &client_pub_bytes, &server_pub_bytes);
+        let keys =
+            derive_session_keys(shared.as_bytes(), pin, &client_pub_bytes, &server_pub_bytes);
 
         stream.write_all(&server_pub_bytes)?;
         stream.write_all(&keys.server_proof)?;
@@ -171,7 +175,8 @@ impl<S: Read + Write> LanCipherChannel<S> {
         stream.read_exact(&mut server_proof)?;
 
         let shared = client_secret.diffie_hellman(&PublicKey::from(server_pub_bytes));
-        let keys = derive_session_keys(shared.as_bytes(), pin, &client_pub_bytes, &server_pub_bytes);
+        let keys =
+            derive_session_keys(shared.as_bytes(), pin, &client_pub_bytes, &server_pub_bytes);
         if !ct_eq(&server_proof, &keys.server_proof) {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,

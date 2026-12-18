@@ -65,9 +65,9 @@ impl DiscoveredPeer {
 /// Проверяет и разбирает ручной ввод адреса `IP:PORT` (IPv4 или `[IPv6]:PORT`).
 pub fn parse_manual_endpoint(raw: &str) -> Result<SocketAddr, String> {
     let trimmed = raw.trim();
-    trimmed
-        .parse::<SocketAddr>()
-        .map_err(|_| format!("Некорректный адрес LAN: {trimmed} (ожидается например 192.168.1.10:45822)"))
+    trimmed.parse::<SocketAddr>().map_err(|_| {
+        format!("Некорректный адрес LAN: {trimmed} (ожидается например 192.168.1.10:45822)")
+    })
 }
 
 /// Отправляет одиночный UDP-маяк (broadcast или на указанный адрес в тестах).
