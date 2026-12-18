@@ -16,6 +16,10 @@ use tokio::sync::RwLock;
 
 use asrsafe_core::AmneziaWgConfig;
 
+use super::awg_noise::{
+    build_initiation, AwgCryptoError, TransportKeys, WG_RESP_MSG_LEN,
+};
+
 const MAX_JUNK_PACKETS_PER_BURST: usize = 64;
 const MAX_PADDING_BYTES: usize = 512;
 
@@ -29,6 +33,8 @@ pub enum AwgTunnelError {
     NotConnected,
     #[error("Таймаут ожидания ответа от endpoint AmneziaWG")]
     Timeout,
+    #[error("Ошибка криптографии AmneziaWG: {0}")]
+    Crypto(#[from] AwgCryptoError),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -99,6 +105,7 @@ pub fn encode_transport_frame(cfg: &AmneziaWgConfig, payload: &[u8]) -> Vec<u8> 
 pub struct AwgTunnelManager {
     config: AmneziaWgConfig,
     socket: Arc<RwLock<Option<Arc<UdpSocket>>>>,
+    session: Arc<RwLock<Option<TransportKeys>>>,
     state: Arc<RwLock<AwgTunnelState>>,
     stats: Arc<RwLock<AwgStats>>,
 }
@@ -108,6 +115,7 @@ impl AwgTunnelManager {
         Self {
             config,
             socket: Arc::new(RwLock::new(None)),
+            session: Arc::new(RwLock::new(None)),
             state: Arc::new(RwLock::new(AwgTunnelState::Disconnected)),
             stats: Arc::new(RwLock::new(AwgStats::default())),
         }
@@ -215,7 +223,79 @@ impl AwgTunnelManager {
         Ok(buf)
     }
 
+    /// Выполняет полное криптографическое рукопожатие `Noise_IKpsk2` с учётом `S1`/`S2` и `H1`/`H2`.
+    pub async fn perform_handshake(&self, timeout: Duration) -> Result<(), AwgTunnelError> {
+        let sender_index = rand::random::<u32>().max(1);
+        let (wg_init, init_state) = build_initiation(&self.config, sender_index)?;
+        let frame = encode_awg_frame(self.config.h1, self.config.s1 as usize, &[]);
+        // Для AWG padding S1 идёт прямо перед wg_init (внутри которого уже стоит H1).
+        let mut padded_init = Vec::with_capacity(self.config.s1 as usize + wg_init.len());
+        let s1 = (self.config.s1 as usize).min(MAX_PADDING_BYTES);
+        padded_init.extend_from_slice(&frame[..s1]);
+        padded_init.extend_from_slice(&wg_init);
+
+        let sock = self
+            .socket
+            .read()
+            .await
+            .clone()
+            .ok_or(AwgTunnelError::NotConnected)?;
+        let sent = sock.send(&padded_init).await?;
+        {
+            let mut st = self.stats.write().await;
+            st.frames_sent += 1;
+            st.bytes_sent += sent as u64;
+        }
+
+        let resp_raw = self.recv_with_timeout(timeout).await?;
+        let s2 = (self.config.s2 as usize).min(MAX_PADDING_BYTES);
+        if resp_raw.len() < s2 + WG_RESP_MSG_LEN {
+            return Err(AwgCryptoError::InvalidPacketLen {
+                expected: s2 + WG_RESP_MSG_LEN,
+                actual: resp_raw.len(),
+            }
+            .into());
+        }
+        let wg_resp = &resp_raw[s2..s2 + WG_RESP_MSG_LEN];
+        let keys = init_state.consume_response(self.config.h2, wg_resp)?;
+        *self.session.write().await = Some(keys);
+        *self.state.write().await = AwgTunnelState::Connected;
+        Ok(())
+    }
+
+    /// Шифрует и отправляет транспортный пакет по активной `Noise_IKpsk2`-сессии.
+    pub async fn send_encrypted_transport(&self, plaintext: &[u8]) -> Result<usize, AwgTunnelError> {
+        let packet = {
+            let mut guard = self.session.write().await;
+            let keys = guard.as_mut().ok_or(AwgTunnelError::NotConnected)?;
+            keys.seal_transport(self.config.h4, plaintext)
+        };
+        let sock = self
+            .socket
+            .read()
+            .await
+            .clone()
+            .ok_or(AwgTunnelError::NotConnected)?;
+        let sent = sock.send(&packet).await?;
+        let mut st = self.stats.write().await;
+        st.frames_sent += 1;
+        st.bytes_sent += sent as u64;
+        Ok(sent)
+    }
+
+    /// Принимает и расшифровывает транспортный пакет `ChaCha20-Poly1305`.
+    pub async fn recv_encrypted_transport(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<u8>, AwgTunnelError> {
+        let raw = self.recv_with_timeout(timeout).await?;
+        let mut guard = self.session.write().await;
+        let keys = guard.as_mut().ok_or(AwgTunnelError::NotConnected)?;
+        Ok(keys.open_transport(self.config.h4, &raw)?)
+    }
+
     pub async fn disconnect(&self) {
+        *self.session.write().await = None;
         *self.socket.write().await = None;
         *self.state.write().await = AwgTunnelState::Disconnected;
     }
@@ -240,6 +320,7 @@ mod tests {
             h3: 303,
             h4: 404,
             peer_public_key: "pub".to_string(),
+            preshared_key: None,
             endpoint,
             allowed_ips: "0.0.0.0/0".to_string(),
         }
@@ -299,5 +380,68 @@ mod tests {
 
         mgr.disconnect().await;
         assert_eq!(mgr.state().await, AwgTunnelState::Disconnected);
+    }
+
+    #[tokio::test]
+    async fn performs_full_noise_ikpsk2_handshake_and_encrypted_transport() {
+        use base64::Engine as _;
+        use x25519_dalek::{PublicKey, StaticSecret};
+
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        let init_priv = StaticSecret::from([11u8; 32]);
+        let init_pub = PublicKey::from(&init_priv);
+        let resp_priv = StaticSecret::from([22u8; 32]);
+        let resp_pub = PublicKey::from(&resp_priv);
+        let psk = b64(&[33u8; 32]);
+
+        let server = UdpSocket::bind("127.0.0.1:0").await.expect("bind");
+        let server_addr = server.local_addr().expect("addr");
+        let mut cfg = sample_cfg(server_addr.to_string());
+        cfg.private_key = b64(init_priv.as_bytes());
+        cfg.peer_public_key = b64(resp_pub.as_bytes());
+        cfg.preshared_key = Some(psk.clone());
+        cfg.jc = 0;
+
+        let init_pub_b64 = b64(init_pub.as_bytes());
+        let resp_priv_b64 = b64(resp_priv.as_bytes());
+        let srv_task = tokio::spawn(async move {
+            let mut buf = [0u8; 2048];
+            let (n, peer) = server.recv_from(&mut buf).await.expect("recv init");
+            let wg_init = &buf[12..n];
+            let (resp, mut r_keys) = super::super::awg_noise::accept_initiation(
+                &resp_priv_b64,
+                &init_pub_b64,
+                Some(&psk),
+                101,
+                202,
+                777,
+                wg_init,
+            )
+            .expect("accept init");
+            let mut padded = vec![0u8; 24];
+            padded.extend_from_slice(&resp);
+            server.send_to(&padded, peer).await.expect("send resp");
+
+            let (n2, _) = server.recv_from(&mut buf).await.expect("recv data");
+            let pt = r_keys.open_transport(404, &buf[..n2]).expect("open data");
+            assert_eq!(pt, b"asrsafe-secret-payload");
+            let reply = r_keys.seal_transport(404, b"ack-ok");
+            server.send_to(&reply, peer).await.expect("send reply");
+        });
+
+        let mgr = AwgTunnelManager::new(cfg);
+        mgr.connect().await.expect("connect");
+        mgr.perform_handshake(Duration::from_secs(3))
+            .await
+            .expect("handshake");
+        mgr.send_encrypted_transport(b"asrsafe-secret-payload")
+            .await
+            .expect("send encrypted");
+        let reply = mgr
+            .recv_encrypted_transport(Duration::from_secs(3))
+            .await
+            .expect("recv encrypted");
+        assert_eq!(reply, b"ack-ok");
+        srv_task.await.expect("srv task");
     }
 }

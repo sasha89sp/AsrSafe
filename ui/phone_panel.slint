@@ -1,0 +1,87 @@
+// Компактный блок «Бэкап Android» (показывается только на Windows).
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+
+export component PhoneBackupPanel inherits FluentCard {
+    in property <string> status-text: "Нажмите «Обновить USB-MTP»";
+    in property <bool> device-connected: false;
+    in-out property <bool> cat-photos: true;
+    in-out property <bool> cat-docs: true;
+    in-out property <bool> cat-messengers: true;
+    in-out property <bool> max-mode-adb: false;
+
+    callback scan-clicked();
+    callback dry-run-clicked();
+    callback run-clicked();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: "📱 БЭКАП ANDROID (ТОЛЬКО WINDOWS • READ-ONLY)";
+                color: Theme.text-muted;
+                font-size: 10px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            StatusBadge {
+                text: root.device-connected ? "MTP готов" : "Нет устройства";
+                bg: root.device-connected ? Theme.success-soft : Theme.bg-hover;
+                fg: root.device-connected ? Theme.success : Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: root.status-text;
+            color: Theme.text-main;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            ActionButton {
+                text: root.cat-photos ? "Фото/Видео: ✓" : "Фото/Видео: —";
+                clicked => { root.cat-photos = !root.cat-photos; }
+            }
+            ActionButton {
+                text: root.cat-docs ? "Документы: ✓" : "Документы: —";
+                clicked => { root.cat-docs = !root.cat-docs; }
+            }
+            ActionButton {
+                text: root.cat-messengers ? "Мессенджеры: ✓" : "Мессенджеры: —";
+                clicked => { root.cat-messengers = !root.cat-messengers; }
+            }
+        }
+
+        Text {
+            text: root.max-mode-adb
+                ? "Режим: Максимум (ADB / Root — будет подключён на Шаге 3; на Android 12–15+ adb backup ограничен)."
+                : "Режим: USB-MTP без Root и отладки • кэши мессенджеров пропускаются автоматически.";
+            color: Theme.text-muted;
+            font-size: 10px;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            ActionButton {
+                text: "Обновить USB-MTP";
+                clicked => { root.scan-clicked(); }
+            }
+            ActionButton {
+                text: "Оценить (Dry-Run)";
+                clicked => { root.dry-run-clicked(); }
+            }
+            ActionButton {
+                text: "▶ Бэкап телефона";
+                primary: true;
+                clicked => { root.run-clicked(); }
+            }
+        }
+    }
+}

@@ -34,3 +34,12 @@
 ## 6. Адаптивность UI
 - Windows: 1140px и сжатие до 540px без обрезания, 3 режима меню (`Значки + текст` / `Только значки` / `Скрыто`), одноразовый выбор «После завершения: Сон / Гибернация / Выкл».
 - Android: 390px, свайп-шторка слева, скрываемая нижняя панель, настраиваемая позиция статус-бара.
+
+## 7. Модуль бэкапа Android-смартфона (read-only по умолчанию)
+- **Стек:** строго Rust, Slint и Kotlin (ADR-016).
+- **Режимы:** Режим А с Windows ПК — USB (MTP / WPD), ADB (USB / Wireless, «Максимальный режим» с честными пометками об ограничениях Android 12–15+ и опциональным Root для `/data/data`), Wi-Fi LAN (TLS + 6-значный PIN); Режим Б — автономный бэкап с самого Android-смартфона (облако или ПК по Wi-Fi).
+- **Категории:** Фото/Видео (`DCIM/`, `Pictures/`, `Movies/`), Документы/Загрузки, Медиа мессенджеров (с фильтрацией `Cache`/`Thumbnails`/`.thumbnails`), Контакты `.vcf`, SMS и журнал звонков (где разрешено), APK/split-APK/OBB (опционально), данные `/data/data` (только Root).
+- **Инкремент и БД (схема v2):** единый read-only трейт `BackupSource`, таблицы `phone_devices`, `phone_file_index`, `phone_packages`, сравнение по `(device_id, relative_path, size_bytes, mtime_unix)` без повторного хеширования 100 ГБ по MTP/ADB.
+- **Windows USB-MTP (Шаг 2):** нативный `MtpBackupSource` (`platform/src/windows/mtp.rs` поверх WPD COM `GENERIC_READ`/`STGM_READ`), автопроверка блокировки экрана/зарядки, `Dry-Run` и панель `ui/phone_panel.slint` (только на Windows).
+
+

@@ -3,8 +3,11 @@
 //! диалог ошибки запуска с пошаговым журналом старта.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::common::{PlatformCapabilities, PlatformPaths, PowerAction, UsbDeviceInfo};
+
+static WAKE_LOCK_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub struct SingleInstanceGuard;
 
@@ -23,7 +26,8 @@ pub fn capabilities() -> PlatformCapabilities {
 }
 
 pub fn resolve_paths() -> PlatformPaths {
-    let base = std::env::var("HOME")
+    let base = std::env::var("ASRSAFE_FILES_DIR")
+        .or_else(|_| std::env::var("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("/data/user/0/app.asrsafe/files"));
     let data_dir = base.join("AsrSafe");
@@ -42,8 +46,22 @@ pub fn is_fullscreen_game_active() -> bool {
     false
 }
 
-pub fn set_wake_lock(_enabled: bool) {
-    // На Android Wake Lock связывается с foreground-сервисом на Этапе 3.
+/// Управляет состоянием WakeLock на Android и синхронизирует флаг-маркер
+/// для `AsrSafeForegroundService` (`PARTIAL_WAKE_LOCK` + notification).
+pub fn set_wake_lock(enabled: bool) {
+    WAKE_LOCK_ACTIVE.store(enabled, Ordering::SeqCst);
+    let paths = resolve_paths();
+    let flag_file = paths.data_dir.join(".wake_lock_active");
+    if enabled {
+        let _ = std::fs::create_dir_all(&paths.data_dir);
+        let _ = std::fs::write(&flag_file, b"1");
+    } else {
+        let _ = std::fs::remove_file(&flag_file);
+    }
+}
+
+pub fn is_wake_lock_active() -> bool {
+    WAKE_LOCK_ACTIVE.load(Ordering::SeqCst)
 }
 
 pub fn execute_power_action(_action: PowerAction) -> Result<(), String> {
@@ -67,6 +85,18 @@ where
     F: Fn(crate::common::TrayAction) + Send + Sync + 'static,
 {
     Err("Системный трей Windows недоступен на Android".to_string())
+}
+
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+    Ok(Vec::new())
+}
+
+pub fn open_mtp_source(
+    _device_id: &str,
+) -> Result<Box<dyn asrsafe_core::BackupSource>, asrsafe_core::BackupSourceError> {
+    Err(asrsafe_core::BackupSourceError::Io(
+        "USB MTP (WPD) доступен только на Windows".to_string(),
+    ))
 }
 
 fn count_proc_fds() -> u64 {

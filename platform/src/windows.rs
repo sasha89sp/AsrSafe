@@ -292,3 +292,13 @@ where
 {
     crate::windows_tray::spawn_tray(tooltip, on_action)
 }
+
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+    crate::windows_mtp::list_mtp_devices()
+}
+
+pub fn open_mtp_source(
+    device_id: &str,
+) -> Result<Box<dyn asrsafe_core::BackupSource>, asrsafe_core::BackupSourceError> {
+    crate::windows_mtp::open_mtp_source(device_id)
+}

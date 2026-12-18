@@ -13,6 +13,7 @@ pub mod secrets;
 pub mod updater;
 pub mod usb;
 
+pub use archiver::pack_streaming_batch_from_source;
 pub use db::{
     lock::CloudLockFile, migrations::APP_SCHEMA_VERSION, CachedIndexRow, DbError, QueueCheckpoint,
     SqliteStore,

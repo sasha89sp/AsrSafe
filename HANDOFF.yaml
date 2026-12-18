@@ -1,6 +1,6 @@
 project: AsrSafe
 version: 1.0.0
-current_stage: stage_4_completed
+current_stage: stage_5_completed
 platform_priority:
   - windows_portable
   - android
@@ -12,27 +12,48 @@ completed:
   - Созданы и актуализированы все 8 корневых документов (AGENTS, SPEC, ARCHITECTURE, ATLAS, DECISIONS, HANDOFF, BUGS, CHANGELOG)
   - Сгенерированы бренд-иконки «Замок-Блок» (SVG, multi-size Windows .ico, PNG 16..256, Android adaptive XML + 512px PNG)
   - Построен 5-слойный Cargo workspace (core, infra, platform, app, ui) с лимитом <500 строк на файл и 0 заглушек
-  - Этапы 1–3: ядро, переносимые якоря, revision_counter, SQLite WAL + миграции + .asrbox.lock, Vault AES-256-GCM + Argon2id, потоковый архиватор ZIP64+TAR+AES-256, USB sync_all/SHA-256, OAuth2 PKCE, WebDAV/TeraBox/GDrive/Dropbox + HTTP/SOCKS5h прокси, AwgTunnelManager (framing/junk/UDP), explorer.rs, updater.rs (UserData backup + .cmd self-replace), Windows автозапуск/трей, Android мобильный UI + диалог ошибки старта
-  - Этап 4 (SQLite CRUD): infra/src/db/repo.rs (облака, задачи, чекпоинты, кэш индекса) + модульные тесты
-  - Этап 4 (живой конвейер): app/src/pipeline.rs (полный цикл сканирования, RotationGuard >50%, ZIP64+TAR+AES, USB, .asrbox.lock, загрузка в облако, index.zip/README/manifest, прогресс/скорость, отмена, одноразовое питание Windows)
-  - Этап 4 (облака и Проводник): app/src/cloud_actions.rs (сборка CloudTransport из vault.enc + прокси, реальный поиск по index.zip, безопасное восстановление с проверкой SHA-256, живая очистка корзины TeraBox)
-  - Этап 4 (UI CRUD/Vault/Diag): app/src/crud_bridge.rs + обновлённые ui/tab_sync.slint (мастер-пароль vault.enc, формы облаков и задач, убраны старые метки этапов), ui/tab_diag.slint (3-й Self-Test сети/облака + живой лог-просмотрщик с фильтром ALL/WARN+/ERROR) и ui/main.slint
-  - Этап 4 (Windows трей и Android CI): перехват закрытия «X» в app/src/main.rs (CloseRequestResponse::HideWindow + run_event_loop_until_quit), добавлен .github/workflows/android.yml (arm64-v8a cargo-ndk) и uuid.workspace = true в app/Cargo.toml
+  - Этапы 1–4: ядро, переносимые якоря, revision_counter, SQLite WAL + миграции + CRUD (repo.rs) + .asrbox.lock, Vault AES-256-GCM + Argon2id, потоковый архиватор ZIP64+TAR+AES-256, USB sync_all/SHA-256, OAuth2 PKCE, WebDAV/TeraBox/GDrive/Dropbox + HTTP/SOCKS5h прокси, explorer.rs, updater.rs, сквозной конвейер pipeline.rs, cloud_actions.rs, crud_bridge.rs, Self-Test ×3, живой лог-просмотрщик, Windows автозапуск/трей (hide-on-X), Android мобильный UI + диалог ошибки старта
+  - Этап 5 (Windows трей): загрузка встроенного ресурса asrsafe.ico (ID 1 от winres) через LoadImageW с учётом SM_CXSMICON/SM_CYSMICON, fallback на IDI_APPLICATION и очисткой DestroyIcon
+  - Этап 5 (AmneziaWG криптостек): добавлен опциональный PresharedKey в core/src/amneziawg_conf.rs и реализован полноценный Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s в infra/src/network/awg_noise.rs (x25519-dalek, chacha20poly1305, blake2, ZeroizeOnDrop, replay-защита), интегрирован в AwgTunnelManager + loopback-тест + UI-управление .conf в TabPlatform
+  - Этап 5 (Android APK): общий запуск вынесен в app/src/lib.rs (cdylib + android_main для backend-android-activity-06), создан Gradle-проект android/ (MainActivity с ASRSAFE_FILES_DIR, AsrSafeForegroundService с PARTIAL_WAKE_LOCK через FileObserver на .wake_lock_active, AndroidManifest.xml, adaptive icons), обновлён .github/workflows/android.yml для сборки app-debug.apk
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_first_github_push: true
   web_preview_status: passed
-  rust_files_scanned: 58
-  max_file_lines: 438
+  files_scanned: 68
+  max_file_lines: 477
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 
 next_step:
-  stage: external_ci_and_live_validation
+  stage: android_backup_step_3_adb_max_mode
   actions:
-    - Отправить репозиторий на GitHub и проверить зелёный прогон ci.yml, release.yml (Windows portable .exe) и android.yml
-    - Проверить живую синхронизацию против реальных аккаунтов WebDAV / TeraBox / Google Drive / Dropbox (в т.ч. через HTTP/SOCKS5h прокси)
-    - Загрузить иконку asrsafe.ico в Windows-трее через LoadImageW
-    - При необходимости встроенного VPN подключить аудируемый криптостек Noise_IKpsk2 + ChaCha20-Poly1305 для AmneziaWG
-    - Добавить Gradle-обёртку (cdylib + android_main) и JNI Foreground Service / WakeLock для финального Android APK
+    - Реализовать infra/src/phone_adb/ (USB/Wireless ADB, список пакетов, split-APK/OBB, диагностика ограничений Android 12–15+, опциональный Root для /data/data и баз) и контрактные тесты
+
+android_backup_roadmap:
+  stack_constraint: "Только Rust, Slint и Kotlin (0% WebView/Electron/Java/JS/TS; зафиксировано в ADR-016)"
+  read_only_default: true
+  steps:
+    - id: step_1_core_and_sqlite
+      status: completed
+      summary: "core/src/phone.rs + core/src/backup_source.rs + SQLite migrate_v2 + infra/src/db/phone_repo.rs + pack_streaming_batch_from_source + unit/интеграционный тесты"
+    - id: step_2_windows_mtp
+      status: completed
+      summary: "platform/src/windows/mtp.rs (WPD COM read-only), app/src/phone_backup.rs (скан, Dry-Run, ZIP64+AES-256 + phone_file_index), ui/phone_panel.slint (только Windows)"
+    - id: step_3_adb_max_mode
+      status: next
+      summary: "infra/src/phone_adb/ (USB/Wireless ADB, списки пакетов, split-APK/OBB, диагностика ограничений Android 12–15+, опциональный Root для /data/data и баз) + контрактные тесты"
+    - id: step_4_wifi_lan_bridge
+      status: pending
+      summary: "infra/src/phone_lan/ (обнаружение UDP/ручной IP, TLS + одноразовый 6-значный PIN, потоковая передача с докачкой и SHA-256) + тесты на 127.0.0.1"
+    - id: step_5_android_on_device
+      status: pending
+      summary: "platform/android/phone_source.rs + Kotlin-мост (SAF/MediaStore, .vcf, SMS/звонки, APK/OBB, батарея/Wi-Fi/перегрев, Foreground Service) и раздел «Бэкап этого телефона» в Android Slint UI"
+
+pending_external_validation:
+  - Отправить репозиторий на GitHub и проверить зелёный прогон ci.yml, release.yml (Windows portable .exe) и android.yml (app-debug.apk)
+  - Проверить живую синхронизацию против реальных аккаунтов WebDAV / TeraBox / Google Drive / Dropbox (в т.ч. через HTTP/SOCKS5h прокси) и реального сервера AmneziaWG
+  - При необходимости маршрутизировать reqwest поверх userspace AmneziaWG — добавить стек smoltcp + локальный SOCKS5-мост
+  - Добавить релизный keystore в секреты GitHub Actions для подписанной сборки Android APK
+

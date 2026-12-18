@@ -41,3 +41,27 @@
 - В `ui/tab_diag.slint` и `app/src/workers.rs` добавлены 3-й Self-Test («Тест сети / облака») и живой просмотрщик логов `tracing` с фильтром уровня (`ALL` / `WARN+` / `ERROR`) и маскированием секретов.
 - В `app/src/main.rs` перехвачено закрытие окна по «X» на Windows для сворачивания в системный трей (`CloseRequestResponse::HideWindow` + `run_event_loop_until_quit`).
 - Добавлен `.github/workflows/android.yml` для сборки Android `arm64-v8a` через `cargo-ndk` (`workflow_dispatch` / теги `v*-android`).
+
+### Добавлено (Этап 5 — Иконка трея Windows, криптостек AmneziaWG и Android APK)
+- В `platform/src/windows_tray.rs` загрузка системной иконки заменена на встроенный ресурс `asrsafe.ico` (ID `1` от `winres`) через `LoadImageW` с учётом `SM_CXSMICON`/`SM_CYSMICON`, резервом `IDI_APPLICATION` и корректным `DestroyIcon` при выходе.
+- В `core/src/amneziawg_conf.rs` добавлена поддержка опционального `PresharedKey` в `[Peer]`.
+- Реализован криптодвижок `infra/src/network/awg_noise.rs` (`Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` на `x25519-dalek`, `chacha20poly1305`, `blake2`): TAI64N, MAC1, DH + `psk2`, `seal_transport`/`open_transport` с защитой от replay и `ZeroizeOnDrop`.
+- Интегрированы `perform_handshake`, `send_encrypted_transport` и `recv_encrypted_transport` в `AwgTunnelManager` (`infra/src/network/amneziawg.rs`) + полный loopback-тест рукопожатия и шифрованного обмена.
+- В `ui/tab_platform.slint`, `ui/main.slint`, `app/src/workers.rs` и `app/src/ui_bridge.rs` добавлены поле пути к `.conf` и кнопки подключения/отключения AmneziaWG.
+- Общий запуск вынесен в `app/src/lib.rs` (`cdylib` + `android_main` для `backend-android-activity-06`), создан Gradle-проект `android/` (`MainActivity`, `AsrSafeForegroundService` с `PARTIAL_WAKE_LOCK` через `FileObserver`, `AndroidManifest.xml`, адаптивные иконки «Замок-Блок»), а `.github/workflows/android.yml` переведён на сборку готового `app-debug.apk`.
+
+### Добавлено (Модуль бэкапа Android — Шаг 1: Ядро и SQLite v2)
+- В `core/src/phone.rs` добавлены `PhoneTransportKind`, `BackupCapability`, `PhoneCategory`/`PhoneBackupPreset` (с фильтрацией папок кэша мессенджеров), `PhoneDevice`, `PhoneBackupTask`, `PhoneSyncState::compute_delta` (инкремент по `device_id + path + size + mtime`) и `PhonePackageRecord` с unit-тестами.
+- В `core/src/backup_source.rs` добавлен read-only трейт `BackupSource`, `SourceEntry`, `BackupSourceError` (с понятными подсказками о блокировке MTP/авторизации ADB/Root) и `MemoryBackupSource`.
+- В `infra/src/db/migrations.rs` схема SQLite обновлена до `v2` (`phone_devices`, `phone_file_index`, `phone_packages`) без потери данных `v1`.
+- Добавлен репозиторий `infra/src/db/phone_repo.rs` с CRUD и тестами миграции `v1 → v2` и инкрементальной синхронизации.
+- В `infra/src/archiver/zip64_aes.rs` и `mod.rs` добавлена потоковая упаковка `pack_streaming_batch_from_source(&dyn BackupSource, ...)` + интеграционный тест `MemoryBackupSource → ZIP64+AES-256 → index.zip → восстановление`.
+
+### Добавлено (Модуль бэкапа Android — Шаг 2: Windows USB / MTP)
+- Подключён Windows-only крейт `windows = "0.59"` (COM/WPD фичи, ADR-017) для нативной работы с Android по USB без внешних `.exe` и без прав администратора.
+- Реализован read-only адаптер `platform/src/windows/mtp.rs` (`list_mtp_devices`, `MtpBackupSource` поверх `IPortableDeviceManager`/`IPortableDevice`/`IStream` `STGM_READ`, `DeviceLockedOrChargeOnly` при блокировке экрана/зарядке); добавлена корректная деградация на Android/Linux/macOS/iOS.
+- Добавлен модуль `app/src/phone_backup.rs` (скан USB-MTP, `Dry-Run` инкремента по `PhoneSyncState`, потоковый бэкап в `ZIP64 + Stored TAR + AES-256` с `index.zip`/`README_RESTORE.txt`/`manifest.txt` и обновлением `phone_file_index`).
+- Создана компактная Windows-only панель `ui/phone_panel.slint` и встроена в `ui/tab_sync.slint` / `ui/main.slint`.
+
+
+

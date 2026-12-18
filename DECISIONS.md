@@ -51,3 +51,22 @@
 ## ADR-013: Сквозной конвейер очереди, `uuid` в `asrsafe-app` и сворачивание в трей по «X»
 - **Решение:** подключить уже входящий в workspace крейт `uuid` в `app/Cargo.toml` для CRUD-идентификаторов, разбить оркестрацию на `cloud_actions.rs`, `crud_bridge.rs`, `pipeline.rs` (<500 строк каждый) и на Windows использовать `on_close_requested(|| CloseRequestResponse::HideWindow)` + `slint::run_event_loop_until_quit()`.
 - **Причина:** исключает преждевременный выход процесса при закрытии окна по «X» при активном системном трее и оставляет явный выход через пункт меню трея «Выход».
+
+## ADR-014: Чистые RustCrypto-крейты (`x25519-dalek`, `chacha20poly1305`, `blake2`) для AmneziaWG `Noise_IKpsk2`
+- **Решение:** добавить в workspace аудируемые примитивы `x25519-dalek = "2.0"` (`static_secrets`, `zeroize`), `chacha20poly1305 = "0.10"` и `blake2 = "0.10"` для настоящей реализации WireGuard `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` в `infra/src/network/awg_noise.rs`.
+- **Причина:** отсутствие самописной криптографии, зануление ключей при `Drop` (`ZeroizeOnDrop`), работа в userspace без драйверов ядра и прав администратора, чистая кросс-компиляция под Windows MSVC и Android.
+
+## ADR-015: Android `cdylib` (`backend-android-activity-06`) и реактивный `PARTIAL_WAKE_LOCK` через файл-маркер
+- **Решение:** вынести общий запуск в `app/src/lib.rs` (`crate-type = ["cdylib", "rlib"]`, `android_main`), добавить Gradle-проект `android/` (`NativeActivity` + `AsrSafeForegroundService`), передавать `Context.filesDir` через `ASRSAFE_FILES_DIR` и синхронизировать `PowerManager.PARTIAL_WAKE_LOCK` через `FileObserver` на `AsrSafe/.wake_lock_active`.
+- **Причина:** позволяет собирать полноценный installable Android APK без тяжёлого `jni`-крейта, гарантирует корректные пути хранилища и безопасное освобождение `WakeLock` (плюс 1-часовой предохранительный таймаут).
+
+## ADR-016: Строгое ограничение стека AsrSafe — только Rust, Slint и Kotlin
+- **Решение:** во всех модулях приложения AsrSafe (`core/`, `infra/`, `platform/`, `app/`, `ui/`, `android/`) разрешены исключительно **Rust**, **Slint** и **Kotlin** (0% веб-технологий, WebView, Electron, Java, JavaScript и TypeScript). Нативный Android-мост, системные API (SAF, MediaStore, Contacts, SMS/CallLog, PackageManager, ForegroundService, WakeLock) и JNI-обёртки реализуются только на **Kotlin**.
+- **Причина:** единый минимальный стек с низким потреблением ОЗУ/CPU, отсутствием лишних рантаймов и полным соблюдением архитектурных ограничений проекта.
+
+## ADR-017: Windows-only `windows = "0.59"` для нативных COM-интерфейсов WPD / MTP
+- **Решение:** подключить официальный крейт Microsoft `windows = "0.59"` только под `[target.'cfg(target_os = "windows")'.dependencies]` в `platform/Cargo.toml` с минимальными фичами (`Win32_Devices_PortableDevices`, `Win32_System_Com`, `Win32_System_Com_StructuredStorage`, `Win32_UI_Shell_PropertiesSystem`, `Win32_Storage_FileSystem`, `Win32_Foundation`).
+- **Причина:** `windows-sys` не содержит COM vtable-обёрток (`IPortableDeviceManager`, `IPortableDeviceContent`, `IPortableDeviceResources`, `IStream`); целевая привязка оставляет сборки Android/Linux/macOS/iOS без лишних зависимостей.
+
+
+

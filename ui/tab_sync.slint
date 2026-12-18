@@ -2,6 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+import { PhoneBackupPanel } from "phone_panel.slint";
 
 component InputField inherits Rectangle {
     in-out property <string> text;
@@ -25,8 +26,14 @@ component InputField inherits Rectangle {
 }
 
 export component TabSync inherits Flickable {
+    in property <bool> is-windows: true;
     in property <string> usb-status-text: "Ожидание USB";
     in property <bool> usb-connected: false;
+    in property <string> phone-status-text: "Нажмите «Обновить USB-MTP»";
+    in property <bool> phone-connected: false;
+    in-out property <bool> phone-cat-photos: true;
+    in-out property <bool> phone-cat-docs: true;
+    in-out property <bool> phone-cat-messengers: true;
 
     in property <bool> vault-unlocked: false;
     in property <string> vault-status-text: "Закрыто";
@@ -56,6 +63,9 @@ export component TabSync inherits Flickable {
     callback save-task();
     callback delete-task();
     callback next-task();
+    callback phone-scan();
+    callback phone-dry-run();
+    callback phone-run();
 
     viewport-height: content.preferred-height;
 
@@ -233,6 +243,17 @@ export component TabSync inherits Flickable {
                     }
                 }
             }
+        }
+
+        if root.is-windows : PhoneBackupPanel {
+            status-text: root.phone-status-text;
+            device-connected: root.phone-connected;
+            cat-photos <=> root.phone-cat-photos;
+            cat-docs <=> root.phone-cat-docs;
+            cat-messengers <=> root.phone-cat-messengers;
+            scan-clicked => { root.phone-scan(); }
+            dry-run-clicked => { root.phone-dry-run(); }
+            run-clicked => { root.phone-run(); }
         }
     }
 }

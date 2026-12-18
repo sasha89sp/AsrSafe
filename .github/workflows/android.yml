@@ -1,4 +1,4 @@
-name: AsrSafe Android Build
+name: AsrSafe Android APK Build
 
 on:
   push:
@@ -10,8 +10,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  android-arm64:
-    name: Build Android (aarch64-linux-android)
+  android-apk:
+    name: Build Android APK (arm64-v8a)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,13 +38,24 @@ jobs:
           sdkmanager "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
           cargo install cargo-ndk --locked
 
-      - name: Build Android binary (arm64-v8a)
+      - name: Build Rust cdylib (libasrsafe_app.so) into jniLibs
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: cargo ndk -t arm64-v8a --platform 26 build -p asrsafe-app --release
+        run: |
+          cargo ndk -t arm64-v8a --platform 26 \
+            -o android/app/src/main/jniLibs \
+            build -p asrsafe-app --lib --release
 
-      - name: Upload Android arm64 artifact
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Assemble Android APK
+        run: gradle -p android assembleDebug
+
+      - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: asrsafe-android-arm64
-          path: target/aarch64-linux-android/release/AsrSafe
+          name: asrsafe-android-arm64-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

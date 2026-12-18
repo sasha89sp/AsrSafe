@@ -3,6 +3,7 @@
 
 pub mod lock;
 pub mod migrations;
+pub mod phone_repo;
 pub mod repo;
 
 pub use repo::{CachedIndexRow, QueueCheckpoint};

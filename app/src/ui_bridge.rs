@@ -361,6 +361,106 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
+    // Изолированный AmneziaWG (парсер .conf + Noise_IKpsk2 рукопожатие + ChaCha20-Poly1305)
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_connect_awg(move |conf_path| {
+            let path = conf_path.trim().to_string();
+            if path.is_empty() {
+                if let Some(w) = weak.upgrade() {
+                    w.set_toast_text("Укажите путь к файлу AmneziaWG .conf".into());
+                }
+                return;
+            }
+            let weak_cb = weak.clone();
+            let ctx_cb = Arc::clone(&c);
+            c.runtime.spawn(async move {
+                let raw = match tokio::fs::read_to_string(&path).await {
+                    Ok(s) => s,
+                    Err(e) => {
+                        let msg = format!("Не удалось прочитать .conf: {e}");
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = weak_cb.upgrade() {
+                                w.set_network_status(msg.clone().into());
+                                w.set_toast_text(msg.into());
+                            }
+                        });
+                        return;
+                    }
+                };
+                let cfg = match asrsafe_core::AmneziaWgConfig::parse(&raw) {
+                    Ok(cfg) => cfg,
+                    Err(e) => {
+                        let msg = format!("Ошибка .conf AmneziaWG: {e}");
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = weak_cb.upgrade() {
+                                w.set_toast_text(msg.into());
+                            }
+                        });
+                        return;
+                    }
+                };
+                let endpoint = cfg.endpoint.clone();
+                let mgr = asrsafe_infra::AwgTunnelManager::new(cfg);
+                let result = match mgr.connect().await {
+                    Ok(_) => mgr
+                        .perform_handshake(std::time::Duration::from_secs(5))
+                        .await,
+                    Err(e) => Err(e),
+                };
+                match result {
+                    Ok(()) => {
+                        if let Ok(mut g) = ctx_cb.awg_tunnel.lock() {
+                            *g = Some(mgr);
+                        }
+                        let msg = format!("AmneziaWG: Noise_IKpsk2 активен ({endpoint})");
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = weak_cb.upgrade() {
+                                w.set_awg_active(true);
+                                w.set_network_status(msg.clone().into());
+                                w.set_toast_text(msg.into());
+                            }
+                        });
+                    }
+                    Err(e) => {
+                        mgr.disconnect().await;
+                        let msg = format!("AmneziaWG ошибка рукопожатия: {e}");
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(w) = weak_cb.upgrade() {
+                                w.set_awg_active(false);
+                                w.set_network_status(msg.clone().into());
+                                w.set_toast_text(msg.into());
+                            }
+                        });
+                    }
+                }
+            });
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_disconnect_awg(move || {
+            let mgr = c.awg_tunnel.lock().ok().and_then(|mut g| g.take());
+            let weak_cb = weak.clone();
+            c.runtime.spawn(async move {
+                if let Some(m) = mgr {
+                    m.disconnect().await;
+                }
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(w) = weak_cb.upgrade() {
+                        w.set_awg_active(false);
+                        w.set_network_status("Прямое подключение • AmneziaWG: отключён".into());
+                        w.set_toast_text("Туннель AmneziaWG отключён".into());
+                    }
+                });
+            });
+        });
+    }
+
+    crate::phone_backup::bind_phone_ui(ui, Arc::clone(&ctx));
+
     spawn_metrics_loop(ui.as_weak(), ctx);
 }
 

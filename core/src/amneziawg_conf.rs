@@ -31,6 +31,8 @@ pub struct AmneziaWgConfig {
     pub h3: u32,
     pub h4: u32,
     pub peer_public_key: String,
+    #[serde(default)]
+    pub preshared_key: Option<String>,
     pub endpoint: String,
     pub allowed_ips: String,
 }
@@ -54,6 +56,7 @@ impl AmneziaWgConfig {
         let mut h3 = None;
         let mut h4 = None;
         let mut peer_public_key = None;
+        let mut preshared_key = None;
         let mut endpoint = None;
         let mut allowed_ips = Some("0.0.0.0/0".to_string());
 
@@ -96,6 +99,11 @@ impl AmneziaWgConfig {
             } else if section.eq_ignore_ascii_case("Peer") {
                 match key {
                     "PublicKey" => peer_public_key = Some(val.to_string()),
+                    "PresharedKey" => {
+                        if !val.is_empty() {
+                            preshared_key = Some(val.to_string());
+                        }
+                    }
                     "Endpoint" => endpoint = Some(val.to_string()),
                     "AllowedIPs" => allowed_ips = Some(val.to_string()),
                     _ => {}
@@ -130,6 +138,7 @@ impl AmneziaWgConfig {
             h3: h3.ok_or(AwgError::MissingField("H3"))?,
             h4: h4.ok_or(AwgError::MissingField("H4"))?,
             peer_public_key: peer_public_key.ok_or(AwgError::MissingField("Peer.PublicKey"))?,
+            preshared_key,
             endpoint: endpoint.ok_or(AwgError::MissingField("Peer.Endpoint"))?,
             allowed_ips: allowed_ips.unwrap_or_else(|| "0.0.0.0/0".to_string()),
         })

@@ -43,6 +43,9 @@ sha2 = "0.10"
 md-5 = "0.10"
 hex = "0.4"
 zeroize = { version = "1.8", features = ["derive"] }
+x25519-dalek = { version = "2.0", features = ["static_secrets", "zeroize"] }
+chacha20poly1305 = "0.10"
+blake2 = "0.10"
 
 # Streaming Archiver (ZIP64 + Stored TAR + WinZip AE-2 AES-256)
 tar = "0.4"
@@ -70,6 +73,14 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_LibraryLoader",
     "Win32_Storage_FileSystem",
     "Win32_System_Registry",
+] }
+windows = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_Devices_PortableDevices",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_Storage_FileSystem",
 ] }
 winres = "0.1"
 

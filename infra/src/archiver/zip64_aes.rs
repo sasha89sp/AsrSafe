@@ -13,6 +13,8 @@ use tar::{Archive as TarArchive, Builder as TarBuilder, Header as TarHeader};
 use zip::write::SimpleFileOptions;
 use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
 
+use asrsafe_core::{BackupSource, SourceEntry};
+
 use super::scanner::{file_fingerprint, open_with_retry, to_long_path};
 use super::ArchiverError;
 
@@ -94,6 +96,99 @@ pub fn pack_streaming_batch(
                     "Файл изменился во время чтения — будет переснят в следующем INC"
                 );
                 skipped_files.push(rel.clone());
+            }
+            packed_files.push(normalized_name);
+        }
+
+        tar_builder.finish()?;
+        drop(tar_builder);
+        let _ = zip.finish()?;
+    }
+
+    out_file.flush()?;
+    if fsync_output {
+        out_file.sync_all()?;
+    }
+    drop(out_file);
+
+    let (archive_sha256, archive_size_bytes) = sha256_file(output_zip_path)?;
+
+    Ok(PackedFileResult {
+        archive_sha256,
+        archive_size_bytes,
+        packed_files,
+        skipped_files,
+    })
+}
+
+/// Потоково упаковывает файлы из любого read-only `BackupSource` (MTP, ADB, LAN, Android)
+/// в независимый пакет ZIP64 + `payload.tar` (Stored) + AES-256 (WinZip AE-2).
+pub fn pack_streaming_batch_from_source(
+    source: &dyn BackupSource,
+    entries: &[SourceEntry],
+    output_zip_path: &Path,
+    password: Option<&str>,
+    fsync_output: bool,
+) -> Result<PackedFileResult, ArchiverError> {
+    if let Some(parent) = output_zip_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let mut out_file = File::create(to_long_path(output_zip_path))?;
+    let mut packed_files = Vec::new();
+    let mut skipped_files = Vec::new();
+
+    {
+        let mut zip = ZipWriter::new_stream(&mut out_file);
+        let mut options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Stored)
+            .large_file(true);
+
+        if let Some(pwd) = password {
+            if !pwd.is_empty() {
+                options = options.with_aes_encryption(AesMode::Aes256, pwd);
+            }
+        }
+
+        zip.start_file(PAYLOAD_TAR_NAME, options)?;
+        let mut tar_builder = TarBuilder::new(&mut zip);
+
+        for entry in entries {
+            if entry.is_dir {
+                continue;
+            }
+            let normalized_name = entry.relative_path.replace('\\', "/");
+            let mut reader = match source.open_read(&normalized_name) {
+                Ok(r) => r,
+                Err(err) => {
+                    tracing::warn!(
+                        target: "asrsafe::archiver",
+                        source = %source.source_id(),
+                        file = %normalized_name,
+                        error = %err,
+                        "Не удалось открыть файл из BackupSource — пропущен"
+                    );
+                    skipped_files.push(normalized_name);
+                    continue;
+                }
+            };
+
+            let mut header = TarHeader::new_gnu();
+            header.set_size(entry.size_bytes);
+            header.set_mode(0o644);
+            header.set_mtime(entry.mtime_unix.max(0) as u64);
+            header.set_cksum();
+
+            if let Err(err) = tar_builder.append_data(&mut header, &normalized_name, &mut reader) {
+                tracing::warn!(
+                    target: "asrsafe::archiver",
+                    source = %source.source_id(),
+                    file = %normalized_name,
+                    error = %err,
+                    "Ошибка потокового чтения из BackupSource — пропущен"
+                );
+                skipped_files.push(normalized_name);
+                continue;
             }
             packed_files.push(normalized_name);
         }

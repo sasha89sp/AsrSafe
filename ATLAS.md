@@ -17,7 +17,7 @@
 ├── .github/workflows/
 │   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs)
 │   ├── release.yml                 # Релиз x86_64-pc-windows-msvc portable .exe + SHA-256
-│   └── android.yml                 # Сборка Android arm64-v8a (cargo-ndk)
+│   └── android.yml                 # Сборка Android APK (arm64-v8a cargo-ndk + Gradle 8.9)
 │
 ├── assets/icons/
 │   ├── asrsafe.svg                 # Векторная иконка «Замок-Блок»
@@ -40,6 +40,8 @@
 │       ├── state_machine.rs        # Очередь, RotationGuard (>50%), .asrbox.lock state
 │       ├── diagnostics.rs          # Понятные ошибки, SlowOp, Redactor секретов
 │       ├── archive_plan.rs         # План пакетов (Direct / Single / Split), исключения
+│       ├── backup_source.rs        # Абстрактный read-only трейт BackupSource + MemoryBackupSource
+│       ├── phone.rs                # Модели бэкапа Android, пресеты, BackupCapability, PhoneSyncState
 │       └── amneziawg_conf.rs       # Парсер и валидатор AmneziaWG .conf
 │
 ├── infra/                          # Слой 2: БД, шифрование, архиватор, USB, сеть
@@ -48,7 +50,8 @@
 │       ├── lib.rs
 │       ├── db/
 │       │   ├── mod.rs              # SqliteStore (WAL, integrity_check, VACUUM INTO)
-│       │   ├── migrations.rs       # Миграции + блокировка старой версии бинарника
+│       │   ├── migrations.rs       # Миграции v1–v2 + блокировка старой версии бинарника
+│       │   ├── phone_repo.rs       # CRUD phone_devices, phone_file_index, phone_packages
 │       │   ├── repo.rs             # CRUD облаков, задач, чекпоинтов и кэша индекса
 │       │   └── lock.rs             # Облачный .asrbox.lock с таймаутом автосброса
 │       ├── secrets.rs              # Vault AES-256-GCM + Argon2id + памятка паролей
@@ -57,6 +60,7 @@
 │       ├── network/
 │       │   ├── mod.rs              # Экспорт прокси и AmneziaWG
 │       │   ├── proxy.rs            # HTTP/SOCKS5/socks5h ProxyConfig + build_http_client
+│       │   ├── awg_noise.rs        # Noise_IKpsk2 + ChaCha20-Poly1305 + BLAKE2s MAC1
 │       │   └── amneziawg.rs        # Изолированный userspace UDP-менеджер AmneziaWG
 │       ├── archiver/
 │       │   ├── mod.rs              # Публичный API архиватора + Self-Test roundtrip
@@ -82,6 +86,8 @@
 │       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, TrayAction/Handle
 │       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB
 │       ├── windows_tray.rs         # Нативный трей Windows (Shell_NotifyIconW + меню)
+│       ├── windows/
+│       │   └── mtp.rs              # Нативный WPD/MTP read-only BackupSource (COM API)
 │       ├── android.rs              # Каталоги Android, Wi-Fi/charging, журнал старта
 │       └── fallback.rs             # Linux / macOS / iOS мягкая деградация
 │
@@ -89,12 +95,27 @@
 │   ├── Cargo.toml
 │   ├── build.rs                    # Компиляция ui/main.slint + встраивание .ico (winres)
 │   └── src/
-│       ├── main.rs                 # Точка входа (трей Windows + hide-on-X + диалог сбоя старта)
+│       ├── lib.rs                  # Общий bootstrap (Desktop + android_main для cdylib)
+│       ├── main.rs                 # Компактная точка входа Desktop / Windows portable
 │       ├── cloud_actions.rs        # Сборка CloudTransport, поиск index.zip, восстановление, TeraBox корзина
 │       ├── crud_bridge.rs          # Живой CRUD облаков/задач и разблокировка vault.enc
+│       ├── phone_backup.rs         # Оркестрация бэкапа Android (скан, Dry-Run, ZIP64+AES-256)
 │       ├── pipeline.rs             # Реальный конвейер очереди (ZIP64+TAR+AES, USB, lock, облако, питание)
-│       ├── ui_bridge.rs            # Связка данных, прокси, Self-Test и лог-просмотрщика
+│       ├── ui_bridge.rs            # Связка данных, прокси, AmneziaWG, Self-Test и лог-просмотрщика
 │       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления, лог)
+│
+├── android/                        # Gradle-обёртка и нативные компоненты Android APK
+│   ├── settings.gradle.kts
+│   ├── build.gradle.kts
+│   ├── gradle.properties
+│   └── app/
+│       ├── build.gradle.kts        # arm64-v8a, jniLibs, minSdk 26 / targetSdk 34
+│       └── src/main/
+│           ├── AndroidManifest.xml # NativeActivity + ForegroundService(dataSync) + WAKE_LOCK
+│           ├── java/app/asrsafe/
+│           │   ├── MainActivity.kt # ASRSAFE_FILES_DIR + запуск AsrSafeForegroundService
+│           │   └── AsrSafeForegroundService.kt # PARTIAL_WAKE_LOCK по маркеру .wake_lock_active
+│           └── res/                # Adaptive icons «Замок-Блок» и strings.xml
 │
 └── ui/                             # Слой 5: Чистый Slint UI
     ├── theme.slint                 # Палитра Fluent (dark/light/accent)
@@ -102,6 +123,7 @@
     ├── strings.slint               # Строки локализации (ru / en)
     ├── widgets.slint               # Карточки, бейджи, кнопки, прогресс, чипы сети
     ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар, диалог сбоя старта
+    ├── phone_panel.slint           # Компактная панель «Бэкап Android» (только Windows)
     ├── tab_sync.slint              # Вкладка «Задачи и Облака»
     ├── tab_queue.slint             # Вкладка «Активная очередь»
     ├── tab_explorer.slint          # Вкладка «Проводник облака»

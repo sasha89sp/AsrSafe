@@ -78,6 +78,11 @@ export component MainWindow inherits Window {
     in property <string> startup-log: "";
     in property <string> usb-status-text: "Не найдена";
     in property <bool> usb-connected: false;
+    in-out property <string> phone-device-id: "";
+    in property <string> phone-status-text: "Нажмите «Обновить USB-MTP»";
+    in-out property <bool> phone-cat-photos: true;
+    in-out property <bool> phone-cat-docs: true;
+    in-out property <bool> phone-cat-messengers: true;
 
     in property <string> error-headline: "Всё в порядке";
     in property <string> error-detail: "Ошибок не обнаружено.";
@@ -111,6 +116,8 @@ export component MainWindow inherits Window {
     in-out property <int> proxy-mode-idx: 0;
     in-out property <string> proxy-url-input: "";
     in property <string> network-status: "Прямое подключение • AmneziaWG: отключён";
+    in-out property <string> awg-conf-input: "";
+    in-out property <bool> awg-active: false;
 
     in-out property <bool> vault-unlocked: false;
     in property <string> vault-status-text: "Закрыто";
@@ -150,6 +157,8 @@ export component MainWindow inherits Window {
     callback toggle-autostart();
     callback cycle-proxy-mode();
     callback apply-proxy(string);
+    callback connect-awg(string);
+    callback disconnect-awg();
     callback unlock-vault(string);
     callback cycle-cloud-kind();
     callback save-cloud();
@@ -159,6 +168,9 @@ export component MainWindow inherits Window {
     callback save-task();
     callback delete-task();
     callback next-task();
+    callback phone-scan();
+    callback phone-dry-run();
+    callback phone-run();
 
     property <bool> compact-mode: root.width < 520px || root.is-android;
 
@@ -283,8 +295,14 @@ export component MainWindow inherits Window {
                 background: Theme.bg-app;
 
                 if root.active-tab == 0 : TabSync {
+                    is-windows: root.is-windows;
                     usb-status-text: root.usb-status-text;
                     usb-connected: root.usb-connected;
+                    phone-status-text: root.phone-status-text;
+                    phone-connected: root.phone-device-id != "";
+                    phone-cat-photos <=> root.phone-cat-photos;
+                    phone-cat-docs <=> root.phone-cat-docs;
+                    phone-cat-messengers <=> root.phone-cat-messengers;
                     vault-unlocked: root.vault-unlocked;
                     vault-status-text: root.vault-status-text;
                     master-password-input <=> root.master-password-input;
@@ -301,6 +319,9 @@ export component MainWindow inherits Window {
                     task-pack-idx <=> root.task-pack-idx;
                     run-backup-clicked => { root.active-tab = 1; root.start-queue(); }
                     check-usb-clicked => { root.check-usb(); }
+                    phone-scan => { root.phone-scan(); }
+                    phone-dry-run => { root.phone-dry-run(); }
+                    phone-run => { root.phone-run(); }
                     unlock-vault(pwd) => { root.unlock-vault(pwd); }
                     cycle-cloud-kind => { root.cycle-cloud-kind(); }
                     save-cloud => { root.save-cloud(); }
@@ -376,11 +397,15 @@ export component MainWindow inherits Window {
                     proxy-mode-idx <=> root.proxy-mode-idx;
                     proxy-url-input <=> root.proxy-url-input;
                     network-status: root.network-status;
+                    awg-conf-input <=> root.awg-conf-input;
+                    awg-active <=> root.awg-active;
                     toggle-theme => { Theme.dark-mode = !Theme.dark-mode; }
                     export-memo => { root.export-memo(); }
                     toggle-autostart => { root.toggle-autostart(); }
                     cycle-proxy-mode => { root.cycle-proxy-mode(); }
                     apply-proxy(url) => { root.apply-proxy(url); }
+                    connect-awg(p) => { root.connect-awg(p); }
+                    disconnect-awg => { root.disconnect-awg(); }
                     cycle-status-bar-pos => { root.status-bar-pos = Math.mod(root.status-bar-pos + 1, 3); }
                     toggle-bottom-nav => { root.show-bottom-nav = !root.show-bottom-nav; }
                     preview-startup-error => { root.startup-error-open = true; }

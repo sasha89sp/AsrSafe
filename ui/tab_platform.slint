@@ -18,12 +18,16 @@ export component TabPlatform inherits Flickable {
     in-out property <int> proxy-mode-idx: 0; // 0=прямое, 1=HTTP, 2=SOCKS5h
     in-out property <string> proxy-url-input: "";
     in property <string> network-status: "Прямое подключение • AmneziaWG: отключён";
+    in-out property <string> awg-conf-input: "";
+    in-out property <bool> awg-active: false;
 
     callback toggle-theme();
     callback export-memo();
     callback toggle-autostart();
     callback cycle-proxy-mode();
     callback apply-proxy(string);
+    callback connect-awg(string);
+    callback disconnect-awg();
     callback cycle-status-bar-pos();
     callback toggle-bottom-nav();
     callback preview-startup-error();
@@ -108,6 +112,45 @@ export component TabPlatform inherits Flickable {
                         text: "Проверить прокси";
                         primary: true;
                         clicked => { root.apply-proxy(root.proxy-url-input); }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                Text {
+                    text: "Путь к файлу AmneziaWG .conf (Noise_IKpsk2 + ChaCha20-Poly1305)";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                }
+                Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    TextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: parent.height;
+                        text <=> root.awg-conf-input;
+                        color: Theme.text-main;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: root.awg-active ? "Отключить AWG" : "Подключить AWG";
+                        primary: !root.awg-active;
+                        clicked => {
+                            if root.awg-active {
+                                root.disconnect-awg();
+                            } else {
+                                root.connect-awg(root.awg-conf-input);
+                            }
+                        }
                     }
                 }
             }

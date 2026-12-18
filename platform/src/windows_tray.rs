@@ -15,10 +15,11 @@ use windows_sys::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage,
-    RegisterClassW, SetForegroundWindow, TrackPopupMenu, TranslateMessage, HWND_MESSAGE,
-    IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
+    DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics, LoadIconW,
+    LoadImageW, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow, TrackPopupMenu,
+    TranslateMessage, HWND_MESSAGE, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, MF_SEPARATOR,
+    MF_STRING, MSG, SM_CXSMICON, SM_CYSMICON, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY,
     TPM_RETURNCMD, WM_APP, WM_CLOSE, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
@@ -162,18 +163,39 @@ where
                 return;
             }
 
+            let cx = GetSystemMetrics(SM_CXSMICON).max(16);
+            let cy = GetSystemMetrics(SM_CYSMICON).max(16);
+            // winres встраивает assets/icons/asrsafe.ico под resource ID = 1.
+            let embedded_icon = LoadImageW(
+                hinstance,
+                1usize as *const u16,
+                IMAGE_ICON,
+                cx,
+                cy,
+                LR_DEFAULTCOLOR,
+            );
+            let owns_icon = !embedded_icon.is_null();
+            let hicon = if owns_icon {
+                embedded_icon
+            } else {
+                LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
+            };
+
             let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
             nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
             nid.hWnd = hwnd;
             nid.uID = TRAY_ICON_ID;
             nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
             nid.uCallbackMessage = WM_TRAY_ICON;
-            nid.hIcon = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+            nid.hIcon = hicon;
             let wide_tip = wide_null(&tip);
             let len = wide_tip.len().min(nid.szTip.len());
             nid.szTip[..len].copy_from_slice(&wide_tip[..len]);
 
             if Shell_NotifyIconW(NIM_ADD, &nid) == 0 {
+                if owns_icon {
+                    DestroyIcon(hicon);
+                }
                 DestroyWindow(hwnd);
                 let _ = tx.send(Err("Shell_NotifyIconW(NIM_ADD) вернул ошибку".to_string()));
                 return;
@@ -188,6 +210,9 @@ where
             }
 
             Shell_NotifyIconW(NIM_DELETE, &nid);
+            if owns_icon {
+                DestroyIcon(hicon);
+            }
         })
         .map_err(|e| format!("Не удалось запустить поток трея: {e}"))?;
 

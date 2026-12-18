@@ -86,3 +86,15 @@ where
 {
     Err("Системный трей Shell_NotifyIconW доступен только в Windows Portable".to_string())
 }
+
+pub fn list_mtp_devices() -> Result<Vec<asrsafe_core::PhoneDevice>, asrsafe_core::BackupSourceError> {
+    Ok(Vec::new())
+}
+
+pub fn open_mtp_source(
+    _device_id: &str,
+) -> Result<Box<dyn asrsafe_core::BackupSource>, asrsafe_core::BackupSourceError> {
+    Err(asrsafe_core::BackupSourceError::Io(
+        "USB MTP (WPD) пока поддерживается только на Windows".to_string(),
+    ))
+}

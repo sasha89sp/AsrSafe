@@ -12,7 +12,9 @@ use tokio::runtime::Runtime;
 use asrsafe_infra::archiver::run_archiver_self_test;
 use asrsafe_infra::logging::build_redacted_log_export;
 use asrsafe_infra::updater::{check_github_release, UpdateCheckResult};
-use asrsafe_infra::{BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore};
+use asrsafe_infra::{
+    AwgTunnelManager, BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore,
+};
 use asrsafe_platform::PlatformPaths;
 
 use crate::MainWindow;
@@ -25,6 +27,7 @@ pub struct AppContext {
     pub vault: Arc<Mutex<SecretsVault>>,
     pub master_password: Arc<Mutex<Option<String>>>,
     pub proxy: Arc<Mutex<Option<ProxyConfig>>>,
+    pub awg_tunnel: Arc<Mutex<Option<AwgTunnelManager>>>,
     pub cancel_flag: Arc<AtomicBool>,
     pub device_id: String,
 }

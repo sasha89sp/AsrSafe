@@ -17,7 +17,10 @@ pub use index_meta::{
     IndexEntry, INDEX_ZIP_NAME, MANIFEST_NAME, README_RESTORE_NAME,
 };
 pub use scanner::{scan_directory, to_long_path};
-pub use zip64_aes::{pack_streaming_batch, sha256_file, unpack_batch, PackedFileResult};
+pub use zip64_aes::{
+    pack_streaming_batch, pack_streaming_batch_from_source, sha256_file, unpack_batch,
+    PackedFileResult,
+};
 
 #[derive(Debug, Error)]
 pub enum ArchiverError {
@@ -129,6 +132,65 @@ mod tests {
         let err = unpack_batch(&zip_path, &root.join("out"), Some("Wrong2"))
             .expect_err("wrong password must fail");
         assert!(matches!(err, ArchiverError::InvalidPassword));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn backup_source_packs_to_zip64_aes256_with_index_and_restores() {
+        use asrsafe_core::{BackupSource, MemoryBackupSource, PhoneCategory, PhoneTransportKind};
+
+        let mut src = MemoryBackupSource::new("pixel-test", PhoneTransportKind::MtpUsb, false);
+        src.insert_file(
+            "DCIM/Camera/IMG_2026.jpg",
+            b"fake-photo-stream-payload".to_vec(),
+            1_700_000_123,
+            Some(PhoneCategory::PhotosVideo),
+        );
+        src.insert_file(
+            "Documents/passport_copy.pdf",
+            b"pdf-bytes-secret".to_vec(),
+            1_700_000_456,
+            Some(PhoneCategory::DocumentsDownloads),
+        );
+
+        let entries = src.list_entries().expect("list");
+        let root = std::env::temp_dir().join(format!("asrsafe_src_zip_{}", uuid::Uuid::new_v4()));
+        let zip_path = root.join("Batch_001.zip");
+        let pwd = "PhoneBackupKey!2026";
+        let packed = pack_streaming_batch_from_source(&src, &entries, &zip_path, Some(pwd), false)
+            .expect("pack from source");
+        assert_eq!(packed.packed_files.len(), 2);
+        assert!(packed.skipped_files.is_empty());
+
+        let idx = BackupIndex {
+            task_name: "Pixel".to_string(),
+            entries: entries
+                .iter()
+                .map(|e| IndexEntry {
+                    relative_path: e.relative_path.clone(),
+                    batch_name: "Batch_001.zip".to_string(),
+                    size_bytes: e.size_bytes,
+                    mtime_unix: e.mtime_unix,
+                })
+                .collect(),
+        };
+        let idx_path = root.join(INDEX_ZIP_NAME);
+        write_encrypted_index(&idx, &idx_path, Some(pwd)).expect("write idx");
+        let loaded = read_encrypted_index(&idx_path, Some(pwd)).expect("read idx");
+        assert_eq!(loaded.search("IMG_2026").len(), 1);
+
+        let out_dir = root.join("restored");
+        let extracted = unpack_batch(&zip_path, &out_dir, Some(pwd)).expect("unpack");
+        assert_eq!(extracted.len(), 2);
+        assert_eq!(
+            fs::read(out_dir.join("DCIM/Camera/IMG_2026.jpg")).expect("read img"),
+            b"fake-photo-stream-payload"
+        );
+        assert_eq!(
+            fs::read(out_dir.join("Documents/passport_copy.pdf")).expect("read pdf"),
+            b"pdf-bytes-secret"
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

@@ -5,9 +5,11 @@
 
 pub mod amneziawg_conf;
 pub mod archive_plan;
+pub mod backup_source;
 pub mod diagnostics;
 pub mod events;
 pub mod models;
+pub mod phone;
 pub mod portability;
 pub mod revision;
 pub mod state_machine;
@@ -16,6 +18,7 @@ pub use amneziawg_conf::{AmneziaWgConfig, AwgError};
 pub use archive_plan::{
     plan_batches, planned_batch_name, ExcludeRules, FileCandidate, PlannedBatch,
 };
+pub use backup_source::{BackupSource, BackupSourceError, MemoryBackupSource, SourceEntry};
 pub use diagnostics::{
     redact_secrets, DiagnosticSummary, HumanErrorItem, LogCategory, LogEntry, LogLevel, SlowOp,
 };
@@ -23,6 +26,10 @@ pub use events::{AppEvent, HealthState, StartupReport, StartupStep, StartupStepE
 pub use models::{
     AppSettings, BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute,
     PackMode, SidebarMode, StatusBarPosition, ThemeMode, UsbFallbackRule, UsbTargetMatcher,
+};
+pub use phone::{
+    BackupCapability, PhoneBackupPreset, PhoneBackupTask, PhoneCategory, PhoneDelta, PhoneDevice,
+    PhoneFileRecord, PhonePackageRecord, PhoneSyncState, PhoneTransportKind,
 };
 pub use portability::{AnchorEnv, PathAnchor, PortablePath, ResolvedPathStatus};
 pub use revision::{merge_by_revision, Versioned};
