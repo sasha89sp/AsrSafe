@@ -1,13 +1,61 @@
-// Вкладка 1: Задачи и Облака.
+// Вкладка 1: Задачи, Облака и Хранилище секретов (живой CRUD через SQLite и vault.enc).
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
 
+component InputField inherits Rectangle {
+    in-out property <string> text;
+    in property <bool> is-password: false;
+    height: 30px;
+    border-radius: 6px;
+    background: Theme.bg-input;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text <=> root.text;
+        color: Theme.text-main;
+        font-size: 11px;
+        input-type: root.is-password ? password : text;
+        vertical-alignment: center;
+    }
+}
+
 export component TabSync inherits Flickable {
-    in property <string> usb-status-text: "Подключена";
-    in property <bool> usb-connected: true;
+    in property <string> usb-status-text: "Ожидание USB";
+    in property <bool> usb-connected: false;
+
+    in property <bool> vault-unlocked: false;
+    in property <string> vault-status-text: "Закрыто";
+    in-out property <string> master-password-input: "";
+
+    in property <string> clouds-summary: "Нет сохранённых облаков";
+    in property <string> active-cloud-label: "Не выбрано";
+    in-out property <string> cloud-name-input: "";
+    in-out property <int> cloud-kind-idx: 0; // 0=WebDAV, 1=TeraBox, 2=GDrive, 3=Dropbox, 4=USB
+    in-out property <string> cloud-url-input: "";
+    in-out property <string> cloud-secret-input: "";
+
+    in property <string> tasks-summary: "Нет сохранённых задач";
+    in property <string> active-task-label: "Не выбрана";
+    in-out property <string> task-name-input: "";
+    in-out property <string> task-source-input: "";
+    in-out property <int> task-pack-idx: 2; // 0=Direct, 1=Single, 2=Split 3800 МБ
+
     callback run-backup-clicked();
     callback check-usb-clicked();
+    callback unlock-vault(string);
+    callback cycle-cloud-kind();
+    callback save-cloud();
+    callback delete-cloud();
+    callback next-cloud();
+    callback cycle-task-pack();
+    callback save-task();
+    callback delete-task();
+    callback next-task();
 
     viewport-height: content.preferred-height;
 
@@ -16,180 +64,173 @@ export component TabSync inherits Flickable {
         spacing: 12px;
         alignment: start;
 
-        VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: "Задачи и Облака";
-                color: Theme.text-main;
-                font-size: 17px;
-                font-weight: 700;
-            }
-            Text {
-                text: "Правило 3-2-1: Флешка USB → Облако (ZIP64 + AES-256 для WinRAR) • AmneziaWG";
-                color: Theme.text-muted;
-                font-size: 11px;
-                wrap: word-wrap;
-            }
-        }
-
-        FluentCard {
+        HorizontalLayout {
+            alignment: space-between;
             VerticalLayout {
-                padding: 12px;
-                spacing: 9px;
-
-                HorizontalLayout {
-                    alignment: space-between;
-                    Text {
-                        text: "ХРАНИЛИЩА, ОБЛАКА И МАРШРУТ СЕТИ";
-                        color: Theme.text-muted;
-                        font-size: 10px;
-                        font-weight: 700;
-                        vertical-alignment: center;
-                    }
-                    ActionButton {
-                        text: "Обновить USB";
-                        clicked => { root.check-usb-clicked(); }
-                    }
+                spacing: 2px;
+                Text {
+                    text: "Задачи и Облака";
+                    color: Theme.text-main;
+                    font-size: 17px;
+                    font-weight: 700;
                 }
-
-                HorizontalLayout {
-                    spacing: 8px;
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        background: Theme.bg-input;
-                        border-radius: 9px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 5px;
-                            HorizontalLayout {
-                                alignment: space-between;
-                                Text { text: "Флешка USB"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
-                                StatusBadge {
-                                    text: root.usb-status-text;
-                                    bg: root.usb-connected ? Theme.success-soft : Theme.warn-soft;
-                                    fg: root.usb-connected ? Theme.success : Theme.warn;
-                                }
-                            }
-                            Text {
-                                text: "Маркер .asrbox_target • sync_all() + SHA-256";
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        background: Theme.bg-input;
-                        border-radius: 9px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 5px;
-                            HorizontalLayout {
-                                alignment: space-between;
-                                Text { text: "WebDAV"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
-                                StatusBadge { text: "Этап 1"; bg: Theme.success-soft; fg: Theme.success; }
-                            }
-                            Text {
-                                text: "Яндекс.Диск / Mail.ru / свой URL (rustls-tls)";
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
+                Text {
+                    text: "SQLite WAL • Переносимые якоря • vault.enc (AES-256-GCM + Argon2id)";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
                 }
-
-                HorizontalLayout {
-                    spacing: 8px;
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        background: Theme.bg-input;
-                        border-radius: 9px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 5px;
-                            HorizontalLayout {
-                                alignment: space-between;
-                                Text { text: "TeraBox"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
-                                StatusBadge { text: "Этап 2"; bg: Theme.purple-soft; fg: Theme.purple; }
-                            }
-                            Text {
-                                text: "cookie ndus + jsToken • маршрут AmneziaWG";
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        background: Theme.bg-input;
-                        border-radius: 9px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 5px;
-                            HorizontalLayout {
-                                alignment: space-between;
-                                Text { text: "GDrive / Dropbox"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
-                                StatusBadge { text: "Этап 2"; bg: Theme.accent-soft; fg: Theme.accent; }
-                            }
-                            Text {
-                                text: "OAuth 2.0 (PKCE) и общая папка по folder_id";
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
-                }
+            }
+            ActionButton {
+                text: "Обновить USB";
+                clicked => { root.check-usb-clicked(); }
             }
         }
 
+        // Статус USB и мастер-пароль vault.enc
         FluentCard {
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
                 HorizontalLayout {
                     alignment: space-between;
-                    VerticalLayout {
-                        spacing: 4px;
-                        Text {
-                            text: "%DOCUMENTS%\\Work_Projects";
-                            color: Theme.text-main;
-                            font-size: 13px;
-                            font-weight: 700;
+                    Text {
+                        text: "СЕКРЕТЫ И USB-НАКОПИТЕЛЬ";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        StatusBadge {
+                            text: root.usb-status-text;
+                            bg: root.usb-connected ? Theme.success-soft : Theme.warn-soft;
+                            fg: root.usb-connected ? Theme.success : Theme.warn;
                         }
-                        HorizontalLayout {
-                            spacing: 6px;
-                            StatusBadge { text: "AES-256 ZIP64 • 3800 МБ • INC"; }
-                            StatusBadge { text: "Переносимый якорь"; bg: Theme.success-soft; fg: Theme.success; }
-                            StatusBadge { text: "Защита >50%"; bg: Theme.warn-soft; fg: Theme.warn; }
+                        StatusBadge {
+                            text: root.vault-status-text;
+                            bg: root.vault-unlocked ? Theme.success-soft : Theme.bg-hover;
+                            fg: root.vault-unlocked ? Theme.success : Theme.text-muted;
                         }
+                    }
+                }
+                Text {
+                    text: "Мастер-пароль vault.enc (хранит cookie ndus, токены, пароль архива):";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    InputField {
+                        horizontal-stretch: 1;
+                        is-password: true;
+                        text <=> root.master-password-input;
+                    }
+                    ActionButton {
+                        text: root.vault-unlocked ? "Обновить ключ" : "Открыть vault.enc";
+                        primary: true;
+                        clicked => { root.unlock-vault(root.master-password-input); }
+                    }
+                }
+            }
+        }
+
+        // CRUD облачных аккаунтов
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ОБЛАЧНЫЕ ХРАНИЛИЩА (" + root.clouds-summary + ")";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge {
+                        text: root.cloud-kind-idx == 0 ? "WebDAV"
+                            : (root.cloud-kind-idx == 1 ? "TeraBox"
+                            : (root.cloud-kind-idx == 2 ? "Google Drive"
+                            : (root.cloud-kind-idx == 3 ? "Dropbox" : "Local USB")));
+                        bg: Theme.accent-soft;
+                        fg: Theme.accent;
+                    }
+                }
+                Text {
+                    text: "Активное облако: " + root.active-cloud-label;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    InputField { horizontal-stretch: 1; text <=> root.cloud-name-input; }
+                    ActionButton { text: "Тип"; clicked => { root.cycle-cloud-kind(); } }
+                }
+                Text { text: "URL / зеркало (для WebDAV / TeraBox):"; color: Theme.text-muted; font-size: 10px; }
+                InputField { text <=> root.cloud-url-input; }
+                Text { text: "Токен / cookie ndus / пароль (шифруется в vault.enc):"; color: Theme.text-muted; font-size: 10px; }
+                InputField { is-password: true; text <=> root.cloud-secret-input; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    ActionButton { text: "Сохранить облако"; primary: true; clicked => { root.save-cloud(); } }
+                    ActionButton { text: "Следующее"; clicked => { root.next-cloud(); } }
+                    ActionButton { text: "Удалить"; danger: true; clicked => { root.delete-cloud(); } }
+                }
+            }
+        }
+
+        // CRUD задач резервного копирования
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ЗАДАЧИ РЕЗЕРВНОГО КОПИРОВАНИЯ (" + root.tasks-summary + ")";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge {
+                        text: root.task-pack-idx == 0 ? "Direct"
+                            : (root.task-pack-idx == 1 ? "AES Single" : "AES Split 3800 МБ");
+                        bg: Theme.purple-soft;
+                        fg: Theme.purple;
+                    }
+                }
+                Text {
+                    text: "Активная задача: " + root.active-task-label;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                }
+                Text { text: "Название задачи:"; color: Theme.text-muted; font-size: 10px; }
+                InputField { text <=> root.task-name-input; }
+                Text { text: "Путь к папке источника (будет закодирован в якорь):"; color: Theme.text-muted; font-size: 10px; }
+                InputField { text <=> root.task-source-input; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    ActionButton { text: "Режим архива"; clicked => { root.cycle-task-pack(); } }
+                    ActionButton { text: "Сохранить задачу"; clicked => { root.save-task(); } }
+                    ActionButton { text: "Следующая"; clicked => { root.next-task(); } }
+                    ActionButton { text: "Удалить"; danger: true; clicked => { root.delete-task(); } }
+                }
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ZIP64 + payload.tar (Stored) + WinZip AE-2 + index.zip + manifest.txt";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
                     ActionButton {
                         text: "▶ Запустить";
                         primary: true;
                         clicked => { root.run-backup-clicked(); }
                     }
-                }
-                Text {
-                    text: "Формат: payload.tar (Stored) + WinZip AE-2 (AES-256), index.zip, README_RESTORE.txt, manifest.txt.";
-                    color: Theme.text-muted;
-                    font-size: 11px;
-                    wrap: word-wrap;
                 }
             }
         }

@@ -1,17 +1,23 @@
 //! Мост между `AppContext` и сгенерированным интерфейсом Slint `MainWindow`.
 
-use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
 use slint::ComponentHandle;
 
 use asrsafe_core::StartupReport;
-use asrsafe_infra::secrets::{export_password_memo, SecretsVault};
+use asrsafe_infra::secrets::export_password_memo;
 use asrsafe_infra::updater::EMBEDDED_CHANGELOG;
 
+use crate::cloud_actions::{
+    spawn_explorer_search, spawn_safe_restore, spawn_terabox_recycle_clear,
+};
+use crate::crud_bridge::{bind_crud, CrudSelectionState};
+use crate::pipeline::spawn_backup_pipeline;
 use crate::workers::{
-    spawn_metrics_loop, trigger_archiver_selftest, trigger_redacted_log_export,
-    trigger_sqlite_selftest, trigger_update_check, trigger_userdata_backup_before_update,
-    AppContext,
+    spawn_metrics_loop, trigger_archiver_selftest, trigger_log_viewer_refresh,
+    trigger_network_selftest, trigger_redacted_log_export, trigger_sqlite_selftest,
+    trigger_update_check, trigger_userdata_backup_before_update, AppContext,
 };
 use crate::MainWindow;
 
@@ -30,9 +36,26 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         .join("\n");
     ui.set_changelog_preview(preview.into());
 
+    // Загрузка сохранённых настроек из SQLite
+    if let Ok(store) = ctx.store.lock() {
+        if let Ok(ver) = store.load_settings(&ctx.device_id) {
+            ui.set_show_bottom_nav(ver.value.android_show_bottom_nav);
+            ui.set_android_wifi_only(ver.value.android_wifi_only);
+            ui.set_android_charging_only(ver.value.android_charging_only);
+            ui.set_status_bar_pos(match ver.value.android_status_bar {
+                asrsafe_core::StatusBarPosition::Bottom => 0,
+                asrsafe_core::StatusBarPosition::Top => 1,
+                asrsafe_core::StatusBarPosition::Hidden => 2,
+            });
+        }
+    }
+
     refresh_usb_status(ui);
 
-    // Self-Test архиватора
+    let sel = Arc::new(Mutex::new(CrudSelectionState::default()));
+    bind_crud(ui, Arc::clone(&ctx), Arc::clone(&sel));
+
+    // Self-Test 1: архиватор
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
@@ -41,12 +64,42 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
-    // Self-Test SQLite WAL
+    // Self-Test 2: SQLite WAL
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         ui.on_run_selftest_sqlite(move || {
             trigger_sqlite_selftest(weak.clone(), Arc::clone(&c));
+        });
+    }
+
+    // Self-Test 3: сеть / облако / прокси
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_run_selftest_network(move || {
+            trigger_network_selftest(weak.clone(), Arc::clone(&c));
+        });
+    }
+
+    // Живой просмотрщик логов tracing (с фильтром уровня и маскированием секретов)
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_refresh_log_viewer(move || {
+            let filter = weak.upgrade().map(|w| w.get_log_filter_idx()).unwrap_or(0);
+            trigger_log_viewer_refresh(weak.clone(), Arc::clone(&c), filter);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_cycle_log_filter(move || {
+            if let Some(win) = weak.upgrade() {
+                let next = (win.get_log_filter_idx() + 1) % 3;
+                win.set_log_filter_idx(next);
+                trigger_log_viewer_refresh(weak.clone(), Arc::clone(&c), next);
+            }
         });
     }
 
@@ -59,7 +112,7 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
-    // Проверка обновлений GitHub Releases
+    // Проверка обновлений GitHub Releases и автобэкап UserData
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
@@ -67,8 +120,6 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
             trigger_update_check(weak.clone(), Arc::clone(&c));
         });
     }
-
-    // Автобэкап UserData перед обновлением portable .exe
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
@@ -88,15 +139,19 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
-    // Экспорт памятки паролей (без раскрытия значений секретов)
+    // Экспорт памятки паролей
     {
         let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
         let memo_path = ctx.paths.data_dir.join("passwords_memo.txt");
         ui.on_export_memo(move || {
-            let vault = SecretsVault::new();
-            let msg = match export_password_memo(&memo_path, &vault, false) {
-                Ok(()) => format!("Памятка сохранена: {}", memo_path.display()),
-                Err(err) => format!("Ошибка экспорта памятки: {err}"),
+            let msg = if let Ok(vault) = c.vault.lock() {
+                match export_password_memo(&memo_path, &vault, false) {
+                    Ok(()) => format!("Памятка сохранена: {}", memo_path.display()),
+                    Err(err) => format!("Ошибка экспорта памятки: {err}"),
+                }
+            } else {
+                "Не удалось получить доступ к vault.enc".to_string()
             };
             if let Some(window) = weak.upgrade() {
                 window.set_toast_text(msg.into());
@@ -104,52 +159,79 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
         });
     }
 
-    // Запуск / отмена очереди
+    // Реальный конвейер резервного копирования и отмена через cancel_flag
     {
         let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        let s = Arc::clone(&sel);
         ui.on_start_queue(move || {
-            if let Some(window) = weak.upgrade() {
+            let Some(window) = weak.upgrade() else { return };
+            let task_id = s
+                .lock()
+                .ok()
+                .and_then(|g| g.active_task_id)
+                .or_else(|| {
+                    c.store
+                        .lock()
+                        .ok()
+                        .and_then(|st| st.list_tasks().ok())
+                        .and_then(|list| list.first().map(|t| t.id))
+                });
+            let Some(tid) = task_id else {
                 window.set_queue_stage_text(
-                    "Очередь готова к выполнению — выберите задачу и облако".into(),
+                    "Сначала добавьте задачу на вкладке «Задачи и Облака»".into(),
                 );
-                window.set_queue_current_batch("Batch_001.zip".into());
-                window.set_toast_text("Конвейер очереди инициализирован".into());
-            }
+                return;
+            };
+            let post_action = window.get_post_action_idx();
+            spawn_backup_pipeline(weak.clone(), Arc::clone(&c), tid, post_action);
         });
     }
     {
         let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
         ui.on_cancel_queue(move || {
+            c.cancel_flag.store(true, Ordering::SeqCst);
             if let Some(window) = weak.upgrade() {
-                window.set_queue_stage_text("Очередь остановлена пользователем".into());
-                window.set_queue_progress(0.0);
-                window.set_queue_progress_label("0%".into());
-                window.set_queue_current_batch("—".into());
-                window.set_toast_text("Очередь отменена".into());
+                window.set_queue_stage_text("Запрошена остановка очереди...".into());
+                window.set_toast_text("Остановка очереди".into());
             }
         });
     }
 
-    // Поиск по index.zip
+    // Живой поиск по index.zip и безопасное восстановление
     {
         let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
         ui.on_search_index(move |query| {
-            let q = query.to_string();
+            spawn_explorer_search(weak.clone(), Arc::clone(&c), query.to_string());
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_trigger_safe_restore(move || {
             if let Some(window) = weak.upgrade() {
-                let text = if q.trim().is_empty() {
-                    "Введите имя файла для поиска внутри index.zip.".to_string()
-                } else {
-                    format!(
-                        "Поиск «{q}» выполнен по индексу index.zip (выбран провайдер #{}).",
-                        window.get_explorer_provider_idx() + 1
-                    )
-                };
-                window.set_explorer_result(text.into());
+                spawn_safe_restore(
+                    weak.clone(),
+                    Arc::clone(&c),
+                    window.get_explorer_restore_to_new(),
+                    window.get_explorer_apply_inc(),
+                );
             }
         });
     }
 
-    // Wake Lock (Windows SetThreadExecutionState)
+    // Реальная очистка 10-дневной корзины TeraBox
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_clear_terabox_recycle(move || {
+            spawn_terabox_recycle_clear(weak.clone(), Arc::clone(&c));
+        });
+    }
+
+    // Wake Lock, защита ротации, питание Windows, автозапуск
     {
         let weak = ui.as_weak();
         ui.on_toggle_wake_lock(move || {
@@ -158,18 +240,11 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                 asrsafe_platform::set_wake_lock(next);
                 window.set_wake_lock_active(next);
                 window.set_toast_text(
-                    if next {
-                        "Wake Lock активирован (сон ПК заблокирован на время работы)"
-                    } else {
-                        "Wake Lock снят"
-                    }
-                    .into(),
+                    if next { "Wake Lock активирован" } else { "Wake Lock снят" }.into(),
                 );
             }
         });
     }
-
-    // Решение по защите ротации (>50%)
     {
         let weak = ui.as_weak();
         ui.on_dismiss_rotation_alert(move |confirmed| {
@@ -177,7 +252,7 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                 window.set_rotation_alert(false);
                 window.set_toast_text(
                     if confirmed {
-                        "Ротация старой цепочки подтверждена пользователем"
+                        "Ротация старой цепочки подтверждена"
                     } else {
                         "Старая резервная копия защищена от удаления"
                     }
@@ -186,8 +261,6 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
             }
         });
     }
-
-    // Одноразовое действие питания после завершения очереди (только Windows)
     {
         let weak = ui.as_weak();
         ui.on_cycle_post_action(move || {
@@ -195,57 +268,15 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                 let next = (window.get_post_action_idx() + 1) % 4;
                 window.set_post_action_idx(next);
                 let label = match next {
-                    1 => "После завершения очереди: Сон (одноразово)",
-                    2 => "После завершения очереди: Гибернация (одноразово)",
-                    3 => "После завершения очереди: Выключение (одноразово)",
-                    _ => "После завершения очереди: Ничего",
+                    1 => "После очереди: Сон (одноразово)",
+                    2 => "После очереди: Гибернация (одноразово)",
+                    3 => "После очереди: Выключение (одноразово)",
+                    _ => "После очереди: Ничего",
                 };
                 window.set_toast_text(label.into());
             }
         });
     }
-
-    // Очистка 10-дневной корзины TeraBox
-    {
-        let weak = ui.as_weak();
-        ui.on_clear_terabox_recycle(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_toast_text(
-                    "Очистка корзины TeraBox готова (/api/recycle/clear) — укажите ndus в хранилище секретов."
-                        .into(),
-                );
-            }
-        });
-    }
-
-    // Безопасное восстановление (новая папка по умолчанию vs перезапись)
-    {
-        let weak = ui.as_weak();
-        let restore_base = ctx.paths.data_dir.join("Restores");
-        ui.on_trigger_safe_restore(move || {
-            if let Some(window) = weak.upgrade() {
-                let to_new = window.get_explorer_restore_to_new();
-                let inc_del = window.get_explorer_apply_inc();
-                let msg = if to_new {
-                    let target = asrsafe_infra::archiver::safe_restore_destination(
-                        &restore_base,
-                        "Batch_001",
-                    );
-                    format!(
-                        "Безопасный режим: восстановление в {} (удаления INC: {}).",
-                        target.display(),
-                        if inc_del { "да" } else { "нет" }
-                    )
-                } else {
-                    "Внимание: выбрана перезапись оригинала. Перед запуском требуется подтверждение."
-                        .to_string()
-                };
-                window.set_explorer_restore_status(msg.into());
-            }
-        });
-    }
-
-    // Автозапуск Windows (HKCU\...\Run --minimized, выключен по умолчанию)
     {
         let weak = ui.as_weak();
         ui.on_toggle_autostart(move || {
@@ -263,15 +294,13 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
                             .into(),
                         );
                     }
-                    Err(err) => {
-                        window.set_toast_text(err.into());
-                    }
+                    Err(err) => window.set_toast_text(err.into()),
                 }
             }
         });
     }
 
-    // Переключение режима прокси (Прямое / HTTP / SOCKS5h)
+    // Настройка и сохранение HTTP/SOCKS5h прокси в AppContext
     {
         let weak = ui.as_weak();
         ui.on_cycle_proxy_mode(move || {
@@ -297,49 +326,37 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
             }
         });
     }
-
-    // Проверка и валидация HTTP/SOCKS5 прокси (пароль маскируется)
     {
         let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
         ui.on_apply_proxy(move |raw_url| {
-            let input = raw_url.to_string();
-            if let Some(window) = weak.upgrade() {
-                match asrsafe_infra::ProxyConfig::from_url(&input) {
-                    Ok(cfg) => {
-                        let check = asrsafe_infra::network::build_http_client(
-                            std::time::Duration::from_secs(15),
-                            Some("AsrSafe/1.0"),
-                            Some(&cfg),
-                        );
-                        match check {
-                            Ok(_) => {
-                                let mode_idx = match cfg.kind {
-                                    asrsafe_infra::ProxyKind::Direct => 0,
-                                    asrsafe_infra::ProxyKind::Http => 1,
-                                    asrsafe_infra::ProxyKind::Socks5 => 2,
-                                };
-                                window.set_proxy_mode_idx(mode_idx);
-                                let label = cfg.masked_label();
-                                window.set_network_status(
-                                    format!("{label} • проверен • AmneziaWG: готов").into(),
-                                );
-                                window.set_toast_text(
-                                    format!("Конфигурация прокси валидна: {label}").into(),
-                                );
+            let Some(window) = weak.upgrade() else { return };
+            match asrsafe_infra::ProxyConfig::from_url(raw_url.as_str()) {
+                Ok(cfg) => {
+                    let check = asrsafe_infra::network::build_http_client(
+                        std::time::Duration::from_secs(15),
+                        Some("AsrSafe/1.0"),
+                        Some(&cfg),
+                    );
+                    match check {
+                        Ok(_) => {
+                            let label = cfg.masked_label();
+                            let mode_idx = match cfg.kind {
+                                asrsafe_infra::ProxyKind::Direct => 0,
+                                asrsafe_infra::ProxyKind::Http => 1,
+                                asrsafe_infra::ProxyKind::Socks5 => 2,
+                            };
+                            if let Ok(mut pg) = c.proxy.lock() {
+                                *pg = if cfg.is_enabled() { Some(cfg) } else { None };
                             }
-                            Err(err) => {
-                                let msg = format!("Ошибка сборки HTTP-клиента: {err}");
-                                window.set_network_status(msg.clone().into());
-                                window.set_toast_text(msg.into());
-                            }
+                            window.set_proxy_mode_idx(mode_idx);
+                            window.set_network_status(format!("{label} • применён").into());
+                            window.set_toast_text(format!("Прокси применён: {label}").into());
                         }
-                    }
-                    Err(err) => {
-                        let msg = format!("Некорректный прокси: {err}");
-                        window.set_network_status(msg.clone().into());
-                        window.set_toast_text(msg.into());
+                        Err(err) => window.set_toast_text(format!("Ошибка прокси: {err}").into()),
                     }
                 }
+                Err(err) => window.set_toast_text(format!("Некорректный прокси: {err}").into()),
             }
         });
     }

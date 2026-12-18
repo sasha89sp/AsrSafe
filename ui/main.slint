@@ -112,8 +112,28 @@ export component MainWindow inherits Window {
     in-out property <string> proxy-url-input: "";
     in property <string> network-status: "Прямое подключение • AmneziaWG: отключён";
 
+    in-out property <bool> vault-unlocked: false;
+    in property <string> vault-status-text: "Закрыто";
+    in-out property <string> master-password-input: "";
+    in property <string> clouds-summary: "0";
+    in property <string> active-cloud-label: "Не выбрано";
+    in-out property <string> cloud-name-input: "";
+    in-out property <int> cloud-kind-idx: 0;
+    in-out property <string> cloud-url-input: "";
+    in-out property <string> cloud-secret-input: "";
+    in property <string> tasks-summary: "0";
+    in property <string> active-task-label: "Не выбрана";
+    in-out property <string> task-name-input: "";
+    in-out property <string> task-source-input: "";
+    in-out property <int> task-pack-idx: 2;
+    in property <string> live-log-text: "Нажмите «Обновить лог» для просмотра последних записей.";
+    in-out property <int> log-filter-idx: 0;
+
     callback run-selftest-archiver();
     callback run-selftest-sqlite();
+    callback run-selftest-network();
+    callback refresh-log-viewer();
+    callback cycle-log-filter();
     callback copy-redacted-log();
     callback check-updates();
     callback backup-userdata();
@@ -130,6 +150,15 @@ export component MainWindow inherits Window {
     callback toggle-autostart();
     callback cycle-proxy-mode();
     callback apply-proxy(string);
+    callback unlock-vault(string);
+    callback cycle-cloud-kind();
+    callback save-cloud();
+    callback delete-cloud();
+    callback next-cloud();
+    callback cycle-task-pack();
+    callback save-task();
+    callback delete-task();
+    callback next-task();
 
     property <bool> compact-mode: root.width < 520px || root.is-android;
 
@@ -256,8 +285,31 @@ export component MainWindow inherits Window {
                 if root.active-tab == 0 : TabSync {
                     usb-status-text: root.usb-status-text;
                     usb-connected: root.usb-connected;
+                    vault-unlocked: root.vault-unlocked;
+                    vault-status-text: root.vault-status-text;
+                    master-password-input <=> root.master-password-input;
+                    clouds-summary: root.clouds-summary;
+                    active-cloud-label: root.active-cloud-label;
+                    cloud-name-input <=> root.cloud-name-input;
+                    cloud-kind-idx <=> root.cloud-kind-idx;
+                    cloud-url-input <=> root.cloud-url-input;
+                    cloud-secret-input <=> root.cloud-secret-input;
+                    tasks-summary: root.tasks-summary;
+                    active-task-label: root.active-task-label;
+                    task-name-input <=> root.task-name-input;
+                    task-source-input <=> root.task-source-input;
+                    task-pack-idx <=> root.task-pack-idx;
                     run-backup-clicked => { root.active-tab = 1; root.start-queue(); }
                     check-usb-clicked => { root.check-usb(); }
+                    unlock-vault(pwd) => { root.unlock-vault(pwd); }
+                    cycle-cloud-kind => { root.cycle-cloud-kind(); }
+                    save-cloud => { root.save-cloud(); }
+                    delete-cloud => { root.delete-cloud(); }
+                    next-cloud => { root.next-cloud(); }
+                    cycle-task-pack => { root.cycle-task-pack(); }
+                    save-task => { root.save-task(); }
+                    delete-task => { root.delete-task(); }
+                    next-task => { root.next-task(); }
                 }
                 if root.active-tab == 1 : TabQueue {
                     is-windows: root.is-windows;
@@ -298,8 +350,13 @@ export component MainWindow inherits Window {
                     selftest-output: root.selftest-output;
                     update-status: root.update-status;
                     changelog-preview: root.changelog-preview;
+                    live-log-text: root.live-log-text;
+                    log-filter-idx <=> root.log-filter-idx;
                     run-selftest-archiver => { root.run-selftest-archiver(); }
                     run-selftest-sqlite => { root.run-selftest-sqlite(); }
+                    run-selftest-network => { root.run-selftest-network(); }
+                    refresh-log-viewer => { root.refresh-log-viewer(); }
+                    cycle-log-filter => { root.cycle-log-filter(); }
                     copy-redacted-log => { root.copy-redacted-log(); }
                     check-updates => { root.check-updates(); }
                     backup-userdata => { root.backup-userdata(); }

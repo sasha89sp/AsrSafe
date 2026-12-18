@@ -2,14 +2,18 @@
 //! - Без консольного окна в Windows release (`windows_subsystem = "windows"`).
 //! - Перехват паник в `UserData/logs/crash.log`.
 //! - Single Instance через Named Mutex на Windows.
-//! - Нативный системный трей Windows (`Shell_NotifyIconW`).
+//! - Нативный системный трей Windows (`Shell_NotifyIconW`) + сворачивание по «X».
 //! - Пошаговый журнал запуска (5 шагов) и диалог ошибки старта (Android / desktop).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cloud_actions;
+mod crud_bridge;
+mod pipeline;
 mod ui_bridge;
 mod workers;
 
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -17,7 +21,7 @@ use slint::ComponentHandle;
 
 use asrsafe_core::{StartupReport, StartupStep};
 use asrsafe_infra::usb::cleanup_orphan_chunks;
-use asrsafe_infra::{init_logging, BottleneckAnalyzer, SqliteStore};
+use asrsafe_infra::{init_logging, BottleneckAnalyzer, SecretsVault, SqliteStore};
 use asrsafe_platform::TrayAction;
 
 use crate::workers::AppContext;
@@ -153,11 +157,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .enable_all()
         .build()?;
 
+    let device_id = format!(
+        "{}-{}",
+        asrsafe_platform::capabilities().os_name.to_lowercase(),
+        std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .unwrap_or_else(|_| "local".to_string())
+    );
+
     let ctx = Arc::new(AppContext {
         paths,
         store: Arc::new(Mutex::new(store)),
         analyzer: Arc::new(Mutex::new(BottleneckAnalyzer::new())),
         runtime: Arc::new(runtime),
+        vault: Arc::new(Mutex::new(SecretsVault::new())),
+        master_password: Arc::new(Mutex::new(None)),
+        proxy: Arc::new(Mutex::new(None)),
+        cancel_flag: Arc::new(AtomicBool::new(false)),
+        device_id,
     });
 
     // Шаг 5: Запуск Slint UI
@@ -204,7 +221,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_tray_active(tray_guard.is_some());
     tracing::info!(target: "asrsafe::app", "AsrSafe запущен успешно:\n{}", report.format_log());
     ui_bridge::bind_ui(&ui, ctx, &report);
-    ui.run()?;
+
+    if tray_guard.is_some() {
+        // Сворачивание в трей при закрытии по «X» вместо выхода из процесса
+        ui.window()
+            .on_close_requested(|| slint::CloseRequestResponse::HideWindow);
+        ui.show()?;
+        slint::run_event_loop_until_quit()?;
+    } else {
+        ui.run()?;
+    }
     drop(tray_guard);
 
     Ok(())

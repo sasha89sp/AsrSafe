@@ -3,6 +3,9 @@
 
 pub mod lock;
 pub mod migrations;
+pub mod repo;
+
+pub use repo::{CachedIndexRow, QueueCheckpoint};
 
 use std::path::Path;
 use std::time::Duration;

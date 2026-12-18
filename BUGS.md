@@ -1,10 +1,11 @@
 # BUGS.md — Известные баги и ограничения ОС
 
-## Известные ограничения (после Этапа 3)
-- **Криптообмен AmneziaWG:** реализованы парсер `.conf`, генерация junk-пакетов (`Jc`, `Jmin`, `Jmax`), обфускация кадров (`S1`, `S2`, `H1–H4`) и изолированный UDP-сокет (`AwgTunnelManager`); полный криптографический handshake `Noise_IKpsk2` + `ChaCha20-Poly1305` / туннельный стек для маршрутизации HTTP поверх WG запланированы на Этап 4.
-- **Интеграционные тесты облаков и прокси:** `WebDavTransport`, `TeraBoxTransport`, `GoogleDriveTransport`, `DropboxTransport` и `ProxyConfig` (`HTTP`/`SOCKS5`/`socks5h`) готовы в коде; живой прогон против реальных API и доводка квот выполняются после первого пуша на GitHub.
-- **Сборка в среде AI Studio:** локально отсутствует компилятор `rustc`/`cargo`, поэтому компиляция, `clippy`, `fmt` и `nextest` выполняются в GitHub Actions CI (`ubuntu-latest` и `windows-latest`).
-- **Android Foreground Service:** UI-адаптация (свайп-меню, нижняя панель, позиция статус-бара, переключатели Wi-Fi/зарядка, диалог сбоя запуска) завершена; связка с нативным Android Foreground Service / WakeLock JNI выполняется при настройке Android-сборки (`cargo-apk` / `gradle`).
+## Известные ограничения (после Этапа 4)
+- **Сборка и тесты Rust в облаке:** локально в контейнере отсутствуют `rustc`/`cargo`, поэтому весь код ещё требует первого реального прогона в GitHub Actions (`ci.yml`, `release.yml`, `android.yml`) для проверки типов, `clippy -D warnings`, `nextest` и сборки portable `.exe`.
+- **Живые интеграционные тесты облаков:** реальные API `WebDAV`, `TeraBox`, `Google Drive`, `Dropbox` и `HTTP`/`SOCKS5h` прокси необходимо проверить на реальных учётных данных после сборки бинарника.
+- **Полный криптообмен AmneziaWG:** реализованы парсер `.conf`, junk-пакеты (`Jc`/`Jmin`/`Jmax`), обфускация кадров (`S1`/`S2`, `H1–H4`) и UDP-сокет (`AwgTunnelManager`). Полноценное криптографическое рукопожатие `Noise_IKpsk2` + `ChaCha20-Poly1305` и маршрутизация HTTP поверх WG не подделываются заглушками и требуют подключения аудируемого WireGuard/Noise-стека отдельным этапом.
+- **Android APK / Foreground Service:** добавлен workflow сборки бинарника `arm64-v8a` (`android.yml`) и полная мобильная UI-адаптация; для готового `.apk` потребуются Gradle-обёртка (`cdylib` + `android_main`) и нативные JNI-вызовы `ForegroundService` / `WakeLock`.
+- **Иконка в системном трее Windows:** сворачивание по «X» и меню трея реализованы; отображается системная иконка `IDI_APPLICATION`, которую можно заменить на встроенный ресурс `asrsafe.ico` (`LoadImageW`).
 
 ## Закрытые баги
 - *(пока нет — стартовая версия `v1.0.0`)*

@@ -47,3 +47,7 @@
 ## ADR-012: Нативный трей Windows (`Shell_NotifyIconW`) в отдельном потоке `HWND_MESSAGE`
 - **Решение:** реализовать системный трей в `platform/src/windows_tray.rs` без тяжёлых сторонних tray-обёрток, с message-only окном `HWND_MESSAGE`, глобальным безопасным callback под `Mutex` и гарантированным `NIM_DELETE` в `Drop`.
 - **Причина:** минимальный размер portable `.exe`, отсутствие утечек дескрипторов и нулевая привязка `windows-sys` к сборкам Android/Linux.
+
+## ADR-013: Сквозной конвейер очереди, `uuid` в `asrsafe-app` и сворачивание в трей по «X»
+- **Решение:** подключить уже входящий в workspace крейт `uuid` в `app/Cargo.toml` для CRUD-идентификаторов, разбить оркестрацию на `cloud_actions.rs`, `crud_bridge.rs`, `pipeline.rs` (<500 строк каждый) и на Windows использовать `on_close_requested(|| CloseRequestResponse::HideWindow)` + `slint::run_event_loop_until_quit()`.
+- **Причина:** исключает преждевременный выход процесса при закрытии окна по «X» при активном системном трее и оставляет явный выход через пункт меню трея «Выход».

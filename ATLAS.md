@@ -16,7 +16,8 @@
 │
 ├── .github/workflows/
 │   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs)
-│   └── release.yml                 # Релиз x86_64-pc-windows-msvc portable .exe + SHA-256
+│   ├── release.yml                 # Релиз x86_64-pc-windows-msvc portable .exe + SHA-256
+│   └── android.yml                 # Сборка Android arm64-v8a (cargo-ndk)
 │
 ├── assets/icons/
 │   ├── asrsafe.svg                 # Векторная иконка «Замок-Блок»
@@ -48,6 +49,7 @@
 │       ├── db/
 │       │   ├── mod.rs              # SqliteStore (WAL, integrity_check, VACUUM INTO)
 │       │   ├── migrations.rs       # Миграции + блокировка старой версии бинарника
+│       │   ├── repo.rs             # CRUD облаков, задач, чекпоинтов и кэша индекса
 │       │   └── lock.rs             # Облачный .asrbox.lock с таймаутом автосброса
 │       ├── secrets.rs              # Vault AES-256-GCM + Argon2id + памятка паролей
 │       ├── logging.rs              # tracing + ротация в UserData/logs/ + маскирование
@@ -87,10 +89,12 @@
 │   ├── Cargo.toml
 │   ├── build.rs                    # Компиляция ui/main.slint + встраивание .ico (winres)
 │   └── src/
-│       ├── lib.rs                  # 5-шаговый старт, AppController
-│       ├── main.rs                 # Точка входа (трей Windows + диалог ошибки старта)
-│       ├── ui_bridge.rs            # Связка данных, прокси и коллбэков Slint
-│       └── workers.rs              # Фоновые задачи (Self-Test, метрики, бэкап, обновления)
+│       ├── main.rs                 # Точка входа (трей Windows + hide-on-X + диалог сбоя старта)
+│       ├── cloud_actions.rs        # Сборка CloudTransport, поиск index.zip, восстановление, TeraBox корзина
+│       ├── crud_bridge.rs          # Живой CRUD облаков/задач и разблокировка vault.enc
+│       ├── pipeline.rs             # Реальный конвейер очереди (ZIP64+TAR+AES, USB, lock, облако, питание)
+│       ├── ui_bridge.rs            # Связка данных, прокси, Self-Test и лог-просмотрщика
+│       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления, лог)
 │
 └── ui/                             # Слой 5: Чистый Slint UI
     ├── theme.slint                 # Палитра Fluent (dark/light/accent)

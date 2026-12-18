@@ -2,6 +2,7 @@
 //! проверки здоровья Self-Test, проверка обновлений GitHub Releases и
 //! безопасный экспорт лога без секретов.
 
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use tokio::runtime::Runtime;
 use asrsafe_infra::archiver::run_archiver_self_test;
 use asrsafe_infra::logging::build_redacted_log_export;
 use asrsafe_infra::updater::{check_github_release, UpdateCheckResult};
-use asrsafe_infra::{BottleneckAnalyzer, SqliteStore};
+use asrsafe_infra::{BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore};
 use asrsafe_platform::PlatformPaths;
 
 use crate::MainWindow;
@@ -21,6 +22,11 @@ pub struct AppContext {
     pub store: Arc<Mutex<SqliteStore>>,
     pub analyzer: Arc<Mutex<BottleneckAnalyzer>>,
     pub runtime: Arc<Runtime>,
+    pub vault: Arc<Mutex<SecretsVault>>,
+    pub master_password: Arc<Mutex<Option<String>>>,
+    pub proxy: Arc<Mutex<Option<ProxyConfig>>>,
+    pub cancel_flag: Arc<AtomicBool>,
+    pub device_id: String,
 }
 
 pub fn spawn_metrics_loop(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
@@ -165,6 +171,99 @@ pub fn trigger_userdata_backup_before_update(weak: Weak<MainWindow>, ctx: Arc<Ap
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(ui) = weak.upgrade() {
                 ui.set_toast_text(msg.into());
+            }
+        });
+    });
+}
+
+/// 3-я проверка Self-Test: сеть / прокси / квота первого активного облака.
+pub fn trigger_network_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    ctx.runtime.spawn(async move {
+        let started = std::time::Instant::now();
+        let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
+        let first_cloud = ctx
+            .store
+            .lock()
+            .ok()
+            .and_then(|s| s.list_clouds().ok())
+            .and_then(|list| {
+                list.into_iter()
+                    .find(|c| c.kind != asrsafe_core::CloudProviderKind::LocalUsb)
+            });
+        let vault_snap = ctx.vault.lock().map(|v| v.clone()).unwrap_or_default();
+
+        let msg = if let Some(cloud) = first_cloud {
+            match crate::cloud_actions::build_cloud_transport(&cloud, &vault_snap, proxy.as_ref()) {
+                Ok(transport) => match transport.check_quota().await {
+                    Ok(q) => format!(
+                        "[PASS] Облако «{}» ({} мс): занято {:.1} МБ / {:.1} МБ",
+                        cloud.name,
+                        started.elapsed().as_millis(),
+                        q.used_bytes as f64 / (1024.0 * 1024.0),
+                        q.total_bytes as f64 / (1024.0 * 1024.0),
+                    ),
+                    Err(err) => format!("[FAIL] Облако «{}»: {err}", cloud.name),
+                },
+                Err(err) => format!("[FAIL] Настройка облака «{}»: {err}", cloud.name),
+            }
+        } else {
+            match asrsafe_infra::network::build_http_client(
+                Duration::from_secs(10),
+                Some("AsrSafe/1.0"),
+                proxy.as_ref(),
+            ) {
+                Ok(_) => {
+                    let route = proxy
+                        .as_ref()
+                        .map(ProxyConfig::masked_label)
+                        .unwrap_or_else(|| "Прямое подключение".to_string());
+                    format!(
+                        "[PASS] Сеть/прокси готовы ({} мс, {route}). Добавьте облако для теста квоты.",
+                        started.elapsed().as_millis()
+                    )
+                }
+                Err(err) => format!("[FAIL] Ошибка сборки сетевого клиента: {err}"),
+            }
+        };
+
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_selftest_output(msg.into());
+            }
+        });
+    });
+}
+
+/// Читает хвост `UserData/logs/asrsafe.log*` с маскированием секретов и фильтром уровня.
+pub fn trigger_log_viewer_refresh(
+    weak: Weak<MainWindow>,
+    ctx: Arc<AppContext>,
+    level_filter_idx: i32,
+) {
+    let logs_dir = ctx.paths.logs_dir.clone();
+    ctx.runtime.spawn(async move {
+        let raw = build_redacted_log_export(&logs_dir, 80);
+        let filtered = match level_filter_idx {
+            1 => raw
+                .lines()
+                .filter(|l| l.contains("WARN") || l.contains("ERROR"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            2 => raw
+                .lines()
+                .filter(|l| l.contains("ERROR"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => raw,
+        };
+        let output = if filtered.trim().is_empty() {
+            "Записей выбранного уровня пока нет.".to_string()
+        } else {
+            filtered
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_live_log_text(output.into());
             }
         });
     });

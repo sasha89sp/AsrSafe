@@ -32,3 +32,12 @@
 - Реализован изолированный userspace UDP-менеджер `infra/src/network/amneziawg.rs` (жизненный цикл `tokio::net::UdpSocket`, генерация junk-пакетов `Jc`/`Jmin`/`Jmax`, обфускация кадров `S1`/`S2` + `H1–H4`, `recv_with_timeout`, loopback-тесты).
 - Реализован нативный системный трей Windows (`platform/src/windows_tray.rs`, `Shell_NotifyIconW`, `HWND_MESSAGE`, меню «Показать AsrSafe» / «Активная очередь» / «Выход», автоудаление иконки в `Drop`) с безопасными заглушками для Android/fallback.
 - Создан модуль `ui/mobile_chrome.slint` и обновлены `ui/main.slint`, `ui/tab_platform.slint`, `app/src/main.rs`, `app/src/ui_bridge.rs`: выдвижное меню свайпом слева, скрываемая нижняя панель, выбор позиции строки состояния (снизу/сверху/скрыта), переключатели Android (`Только Wi-Fi` / `На зарядке`), блок проверки прокси и модальный диалог сбоя запуска с 5-шаговым журналом.
+
+### Добавлено (Этап 4 — Полный конвейер очереди, CRUD/Vault UI, 3-й Self-Test, Логи и Android CI)
+- Добавлен SQLite CRUD-репозиторий `infra/src/db/repo.rs` (`upsert/list/delete` для облаков и задач, чтение/очистка `queue_checkpoints`, замена/чтение `file_index_cache`) с модульными тестами.
+- Реализован реальный фоновый конвейер `app/src/pipeline.rs`: сканирование → `RotationGuard` (>50%) → упаковка `ZIP64 + Stored TAR + WinZip AE-2` → запись на USB (`sync_all` + SHA-256) → `.asrbox.lock` → загрузка через выбранный `CloudTransport` (с прокси) → `index.zip` / `README_RESTORE.txt` / `manifest.txt` → живой прогресс/скорость → одноразовое питание Windows.
+- Вынесен `app/src/cloud_actions.rs`: сборка активного `CloudTransport` из `vault.enc` + прокси, реальный поиск по локальным `index.zip`, безопасное восстановление (`explorer.rs` с проверкой `manifest.txt` SHA-256) и живая очистка корзины TeraBox (`/api/recycle/clear`).
+- Добавлен `app/src/crud_bridge.rs` и полностью переработана вкладка `ui/tab_sync.slint` (убраны старые метки этапов; добавлены разблокировка/создание `vault.enc` под мастер-паролем и CRUD-формы облаков и задач).
+- В `ui/tab_diag.slint` и `app/src/workers.rs` добавлены 3-й Self-Test («Тест сети / облака») и живой просмотрщик логов `tracing` с фильтром уровня (`ALL` / `WARN+` / `ERROR`) и маскированием секретов.
+- В `app/src/main.rs` перехвачено закрытие окна по «X» на Windows для сворачивания в системный трей (`CloseRequestResponse::HideWindow` + `run_event_loop_until_quit`).
+- Добавлен `.github/workflows/android.yml` для сборки Android `arm64-v8a` через `cargo-ndk` (`workflow_dispatch` / теги `v*-android`).

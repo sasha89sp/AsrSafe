@@ -13,7 +13,10 @@ pub mod secrets;
 pub mod updater;
 pub mod usb;
 
-pub use db::{lock::CloudLockFile, migrations::APP_SCHEMA_VERSION, DbError, SqliteStore};
+pub use db::{
+    lock::CloudLockFile, migrations::APP_SCHEMA_VERSION, CachedIndexRow, DbError, QueueCheckpoint,
+    SqliteStore,
+};
 pub use explorer::{find_batches_for_query, parse_manifest, restore_batch_safely, RestoreOptions, RestoreTargetMode};
 pub use logging::init_logging;
 pub use metrics::{BottleneckAnalyzer, MetricsSnapshot, SLOW_OP_THRESHOLD_MS};

@@ -15,9 +15,14 @@ export component TabDiag inherits Flickable {
     in property <string> selftest-output: "Нажмите кнопку проверки для запуска Self-Test.";
     in property <string> update-status: "Текущая версия: v1.0.0";
     in property <string> changelog-preview: "";
+    in property <string> live-log-text: "Нажмите «Обновить лог» для просмотра последних записей (без секретов).";
+    in-out property <int> log-filter-idx: 0; // 0=ALL, 1=WARN+, 2=ERROR
 
     callback run-selftest-archiver();
     callback run-selftest-sqlite();
+    callback run-selftest-network();
+    callback refresh-log-viewer();
+    callback cycle-log-filter();
     callback copy-redacted-log();
     callback check-updates();
     callback backup-userdata();
@@ -124,6 +129,10 @@ export component TabDiag inherits Flickable {
                         text: "SQLite integrity_check";
                         clicked => { root.run-selftest-sqlite(); }
                     }
+                    ActionButton {
+                        text: "Тест сети / облака";
+                        clicked => { root.run-selftest-network(); }
+                    }
                 }
                 Rectangle {
                     border-radius: 7px;
@@ -136,6 +145,50 @@ export component TabDiag inherits Flickable {
                             text: root.selftest-output;
                             color: Theme.text-main;
                             font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Живой просмотрщик логов (tracing + маскирование секретов)
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ЖИВОЙ ЖУРНАЛ TRACING (БЕЗ СЕКРЕТОВ)";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ActionButton {
+                            text: root.log-filter-idx == 0 ? "Уровень: ALL" : (root.log-filter-idx == 1 ? "Уровень: WARN+" : "Уровень: ERROR");
+                            clicked => { root.cycle-log-filter(); }
+                        }
+                        ActionButton {
+                            text: "Обновить лог";
+                            clicked => { root.refresh-log-viewer(); }
+                        }
+                    }
+                }
+                Rectangle {
+                    border-radius: 7px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    VerticalLayout {
+                        padding: 9px;
+                        Text {
+                            text: root.live-log-text;
+                            color: Theme.text-muted;
+                            font-size: 10px;
                             wrap: word-wrap;
                         }
                     }

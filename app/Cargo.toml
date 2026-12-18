@@ -17,6 +17,7 @@ slint.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 chrono.workspace = true
+uuid.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true
