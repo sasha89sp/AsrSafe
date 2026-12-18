@@ -74,8 +74,8 @@ pub fn parse_manual_endpoint(raw: &str) -> Result<SocketAddr, String> {
 pub fn send_beacon(beacon: &LanBeacon, target: SocketAddr) -> io::Result<()> {
     let socket = UdpSocket::bind("0.0.0.0:0")?;
     let _ = socket.set_broadcast(true);
-    let payload = serde_json::to_vec(beacon)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let payload =
+        serde_json::to_vec(beacon).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     if payload.len() > MAX_BEACON_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,

@@ -89,7 +89,8 @@ fn send_json<T: Serialize, S: Read + Write>(
     ch: &mut LanCipherChannel<S>,
     msg: &T,
 ) -> io::Result<()> {
-    let bytes = serde_json::to_vec(msg).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let bytes =
+        serde_json::to_vec(msg).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     ch.write_frame(&bytes)
 }
 
@@ -143,9 +144,7 @@ fn handle_receiver_session<S: Read + Write>(
                     }
                 }
 
-                let existing_part_len = fs::metadata(&part_path)
-                    .map(|m| m.len())
-                    .unwrap_or(0);
+                let existing_part_len = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
                 let resume_offset = if existing_part_len <= size_bytes {
                     existing_part_len
                 } else {
