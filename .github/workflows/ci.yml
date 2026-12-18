@@ -62,7 +62,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
 
       - name: Run tests with cargo-nextest
-        run: cargo nextest run --workspace --profile ci
+        run: cargo nextest run --workspace
 
   windows-build-check:
     name: Windows MSVC Build & Tests
@@ -85,4 +85,4 @@ jobs:
         run: cargo build --bin AsrSafe --target x86_64-pc-windows-msvc --profile ci
 
       - name: Run tests on Windows (cargo-nextest)
-        run: cargo nextest run --workspace --target x86_64-pc-windows-msvc --profile ci
+        run: cargo nextest run --workspace --target x86_64-pc-windows-msvc
