@@ -15,9 +15,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 
-use asrsafe_core::{
-    BackupSourceError, PhoneDevice, PhonePackageRecord, PhoneTransportKind,
-};
+use asrsafe_core::{BackupSourceError, PhoneDevice, PhonePackageRecord, PhoneTransportKind};
 
 pub use parser::{
     build_adb_backup_diagnostics, is_safe_remote_rel_path, is_valid_endpoint,
@@ -140,13 +138,10 @@ impl AdbRunner for SystemAdbRunner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| {
-                BackupSourceError::Io(format!("Не удалось запустить поток ADB: {e}"))
-            })?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| BackupSourceError::Io("Не удалось получить stdout от ADB".to_string()))?;
+            .map_err(|e| BackupSourceError::Io(format!("Не удалось запустить поток ADB: {e}")))?;
+        let stdout = child.stdout.take().ok_or_else(|| {
+            BackupSourceError::Io("Не удалось получить stdout от ADB".to_string())
+        })?;
         Ok(Box::new(ChildStdoutReader {
             stdout,
             child: Some(child),

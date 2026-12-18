@@ -168,7 +168,10 @@ impl AdbBackupSource {
     }
 
     fn measure_root_tar_size(&self, pkg: &str) -> Option<u64> {
-        let tar_cmd = format!("tar -cf - -C /data/data {} | wc -c", shell_single_quote(pkg));
+        let tar_cmd = format!(
+            "tar -cf - -C /data/data {} | wc -c",
+            shell_single_quote(pkg)
+        );
         let shell_cmd = if self.diagnostics.adb_root_available {
             tar_cmd
         } else {

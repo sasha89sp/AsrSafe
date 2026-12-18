@@ -82,13 +82,10 @@ pub fn is_valid_endpoint(addr: &str) -> bool {
     if host.is_empty() || host.len() > 128 {
         return false;
     }
-    let port_ok = port_str
-        .parse::<u16>()
-        .map(|p| p > 0)
-        .unwrap_or(false);
-    let host_ok = host
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b':' || b == b'[' || b == b']');
+    let port_ok = port_str.parse::<u16>().map(|p| p > 0).unwrap_or(false);
+    let host_ok = host.bytes().all(|b| {
+        b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b':' || b == b'[' || b == b']'
+    });
     port_ok && host_ok
 }
 
@@ -98,13 +95,11 @@ pub fn is_safe_remote_rel_path(path: &str) -> bool {
     if norm.is_empty() || norm.starts_with('/') || norm.len() > 1024 {
         return false;
     }
-    if norm
-        .chars()
-        .any(|c| c == '\0' || c == '\n' || c == '\r')
-    {
+    if norm.chars().any(|c| c == '\0' || c == '\n' || c == '\r') {
         return false;
     }
-    norm.split('/').all(|seg| !seg.is_empty() && seg != "." && seg != "..")
+    norm.split('/')
+        .all(|seg| !seg.is_empty() && seg != "." && seg != "..")
 }
 
 /// Безопасное экранирование аргумента для удалённой оболочки Android (`sh -c`).
@@ -136,10 +131,7 @@ pub fn parse_adb_devices_l(output: &str) -> Vec<AdbDeviceInfo> {
     let mut devices = Vec::new();
     for raw_line in output.lines() {
         let line = raw_line.trim();
-        if line.is_empty()
-            || line.starts_with("List of devices")
-            || line.starts_with('*')
-        {
+        if line.is_empty() || line.starts_with("List of devices") || line.starts_with('*') {
             continue;
         }
         let mut parts = line.split_whitespace();
@@ -381,7 +373,8 @@ adb-999-xyz._adb-tls-connect._tcp\toffline transport_id:3
 
     #[test]
     fn parses_packages_split_apks_and_stat_entries() {
-        let pm = "package:/data/app/~~abc/org.telegram.messenger-1/base.apk=org.telegram.messenger\n\
+        let pm =
+            "package:/data/app/~~abc/org.telegram.messenger-1/base.apk=org.telegram.messenger\n\
                   package:/bad;rm -rf /=invalid\n";
         let pkgs = parse_pm_list_packages(pm, "dev-1", false);
         assert_eq!(pkgs.len(), 1);
