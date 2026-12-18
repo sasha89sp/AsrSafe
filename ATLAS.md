@@ -1,0 +1,95 @@
+# ATLAS.md — Карта файлов и папок AsrSafe
+
+```text
+/
+├── Cargo.toml                      # Корневой workspace и профили (dev, ci, release)
+├── rustfmt.toml                    # Правила форматирования для CI
+├── clippy.toml                     # Пороги lint для CI
+├── AGENTS.md                       # Регламент разработки и формат отчёта
+├── SPEC.md                         # Функциональная спецификация
+├── ARCHITECTURE.md                 # 5-слойная архитектура и контракты
+├── ATLAS.md                        # Карта файлов (этот документ)
+├── DECISIONS.md                    # Журнал архитектурных решений (ADR)
+├── HANDOFF.yaml                    # Текущий этап, прогресс и следующий шаг
+├── BUGS.md                         # Известные баги и ограничения ОС
+├── CHANGELOG.md                    # Единый источник истории версий (include_str!)
+│
+├── .github/workflows/
+│   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs)
+│   └── release.yml                 # Релиз x86_64-pc-windows-msvc portable .exe + SHA-256
+│
+├── assets/icons/
+│   ├── asrsafe.svg                 # Векторная иконка «Замок-Блок»
+│   ├── asrsafe.ico                 # Многоразмерная иконка Windows (16..256px)
+│   ├── asrsafe_{16..256}.png       # Растровые PNG иконки
+│   └── android/
+│       ├── ic_launcher.xml         # Adaptive icon descriptor
+│       ├── ic_launcher_background.xml
+│       ├── ic_launcher_foreground.xml
+│       └── ic_launcher_512.png     # Store-иконка 512x512
+│
+├── core/                           # Слой 1: Чистая бизнес-логика (0% ОС/UI)
+│   ├── Cargo.toml
+│   └── src/
+│       ├── lib.rs
+│       ├── models.rs               # Задачи, облака, маршруты, настройки
+│       ├── revision.rs             # Слияние настроек по revision_counter: u64
+│       ├── portability.rs          # Гибридные якоря путей (%DOCUMENTS%, relative, USB)
+│       ├── events.rs               # События, HealthState, StartupStep, StartupReport
+│       ├── state_machine.rs        # Очередь, RotationGuard (>50%), .asrbox.lock state
+│       ├── diagnostics.rs          # Понятные ошибки, SlowOp, Redactor секретов
+│       ├── archive_plan.rs         # План пакетов (Direct / Single / Split), исключения
+│       └── amneziawg_conf.rs       # Парсер и валидатор AmneziaWG .conf
+│
+├── infra/                          # Слой 2: БД, шифрование, архиватор, USB, сеть
+│   ├── Cargo.toml
+│   └── src/
+│       ├── lib.rs
+│       ├── db/
+│       │   ├── mod.rs              # SqliteStore (WAL, integrity_check, VACUUM INTO)
+│       │   ├── migrations.rs       # Миграции + блокировка старой версии бинарника
+│       │   └── lock.rs             # Облачный .asrbox.lock с таймаутом автосброса
+│       ├── secrets.rs              # Vault AES-256-GCM + Argon2id + памятка паролей
+│       ├── logging.rs              # tracing + ротация в UserData/logs/ + маскирование
+│       ├── metrics.rs              # BottleneckAnalyzer (CPU/RAM/Handles/>100мс)
+│       ├── archiver/
+│       │   ├── mod.rs              # Публичный API архиватора + Self-Test roundtrip
+│       │   ├── zip64_aes.rs        # Потоковый ZIP64 + Stored TAR + WinZip AE-2
+│       │   ├── index_meta.rs       # index.zip, README_RESTORE.txt, manifest.txt
+│       │   └── scanner.rs          # Сканер файлов, исключения, \\?\, retry блокировок
+│       ├── usb.rs                  # Проверка USB (.asrbox_target), sync_all, SHA-256
+│       ├── cloud/
+│       │   ├── mod.rs              # CloudTransport trait, ошибки, QuotaInfo, Entry
+│       │   └── webdav.rs           # WebDavTransport (PROPFIND/MKCOL/PUT/GET/DELETE)
+│       └── updater.rs              # GitHub Releases API, SemVer, SHA-256, CHANGELOG
+│
+├── platform/                       # Слой 3: Единственный ОС-зависимый слой
+│   ├── Cargo.toml
+│   └── src/
+│       ├── lib.rs
+│       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, USB info
+│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, USB
+│       ├── android.rs              # Каталоги Android, Wi-Fi/charging, журнал старта
+│       └── fallback.rs             # Linux / macOS / iOS мягкая деградация
+│
+├── app/                            # Слой 4: Мост Tokio ↔ Slint
+│   ├── Cargo.toml
+│   ├── build.rs                    # Компиляция ui/main.slint + встраивание .ico (winres)
+│   └── src/
+│       ├── lib.rs                  # 5-шаговый старт, AppController
+│       ├── main.rs                 # Точка входа (windows_subsystem = "windows")
+│       ├── ui_bridge.rs            # Связка данных и коллбэков Slint
+│       └── workers.rs              # Фоновые задачи (Self-Test, метрики, WebDAV, backup)
+│
+└── ui/                             # Слой 5: Чистый Slint UI
+    ├── theme.slint                 # Палитра Fluent (dark/light/accent)
+    ├── icons.slint                 # Логотип «Замок-Блок» и векторные значки
+    ├── strings.slint               # Строки локализации (ru / en)
+    ├── widgets.slint               # Карточки, бейджи, кнопки, прогресс, чипы сети
+    ├── tab_sync.slint              # Вкладка «Задачи и Облака»
+    ├── tab_queue.slint             # Вкладка «Активная очередь»
+    ├── tab_explorer.slint          # Вкладка «Проводник облака»
+    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления»
+    ├── tab_platform.slint          # Вкладка «Система и ОС» (Windows / Android)
+    └── main.slint                  # Адаптивное окно (1140/540/390px) и модалки
+```

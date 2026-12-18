@@ -1,0 +1,73 @@
+//! Адаптер мягкой деградации для Linux, macOS и iOS.
+
+use std::path::PathBuf;
+
+use crate::common::{PlatformCapabilities, PlatformPaths, PowerAction, UsbDeviceInfo};
+
+pub struct SingleInstanceGuard;
+
+pub fn capabilities() -> PlatformCapabilities {
+    let os_name = if cfg!(target_os = "macos") {
+        "macOS"
+    } else if cfg!(target_os = "ios") {
+        "iOS"
+    } else {
+        "Linux"
+    };
+
+    PlatformCapabilities {
+        os_name,
+        is_windows: false,
+        is_android: false,
+        supports_portable_userdata: false,
+        supports_tray: false,
+        supports_fullscreen_game_detect: false,
+        supports_power_actions: false,
+        supports_wake_lock: false,
+        supports_startup_crash_dialog: false,
+    }
+}
+
+pub fn resolve_paths() -> PlatformPaths {
+    let base = std::env::var("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let data_dir = base.join("AsrSafe");
+    let app_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("."));
+    PlatformPaths::from_data_dir(app_dir, data_dir)
+}
+
+pub fn acquire_single_instance(_name: &str) -> Result<SingleInstanceGuard, String> {
+    Ok(SingleInstanceGuard)
+}
+
+pub fn process_handle_count() -> u64 {
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_dir("/proc/self/fd")
+            .map(|it| it.count() as u64)
+            .unwrap_or(0)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        0
+    }
+}
+
+pub fn is_fullscreen_game_active() -> bool {
+    false
+}
+
+pub fn set_wake_lock(_enabled: bool) {}
+
+pub fn execute_power_action(_action: PowerAction) -> Result<(), String> {
+    Err("Команда питания доступна только в Windows Portable".to_string())
+}
+
+pub fn scan_usb_targets(_marker_file: &str) -> Vec<UsbDeviceInfo> {
+    Vec::new()
+}

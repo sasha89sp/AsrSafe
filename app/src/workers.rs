@@ -1,0 +1,142 @@
+//! Фоновые воркеры Tokio: периодический сбор метрик `BottleneckAnalyzer`,
+//! проверки здоровья Self-Test, проверка обновлений GitHub Releases и
+//! безопасный экспорт лога без секретов.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use slint::Weak;
+use tokio::runtime::Runtime;
+
+use asrsafe_infra::archiver::run_archiver_self_test;
+use asrsafe_infra::logging::build_redacted_log_export;
+use asrsafe_infra::updater::{check_github_release, UpdateCheckResult};
+use asrsafe_infra::{BottleneckAnalyzer, SqliteStore};
+use asrsafe_platform::PlatformPaths;
+
+use crate::MainWindow;
+
+pub struct AppContext {
+    pub paths: PlatformPaths,
+    pub store: Arc<Mutex<SqliteStore>>,
+    pub analyzer: Arc<Mutex<BottleneckAnalyzer>>,
+    pub runtime: Arc<Runtime>,
+}
+
+pub fn spawn_metrics_loop(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    ctx.runtime.spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(2));
+        loop {
+            ticker.tick().await;
+            let handles = asrsafe_platform::process_handle_count();
+            let snap = {
+                let Ok(mut analyzer) = ctx.analyzer.lock() else {
+                    continue;
+                };
+                analyzer.sample(handles)
+            };
+            let cpu = format!("{:.1}%", snap.cpu_percent);
+            let ram = format!("{:.1} МБ", snap.ram_mb);
+            let hnd = snap.handles.to_string();
+            let slow = snap.slow_ops.len().to_string();
+
+            let weak_clone = weak.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak_clone.upgrade() {
+                    ui.set_cpu_text(cpu.into());
+                    ui.set_ram_text(ram.into());
+                    ui.set_handles_text(hnd.into());
+                    ui.set_slow_ops_text(slow.into());
+                }
+            });
+        }
+    });
+}
+
+pub fn trigger_archiver_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    ctx.runtime.spawn(async move {
+        let result = tokio::task::spawn_blocking(run_archiver_self_test).await;
+        let msg = match result {
+            Ok(Ok(report)) => format!(
+                "[PASS] Архиватор ({} мс): {} | SHA-256: {}...",
+                report.duration_ms,
+                report.details,
+                &report.sha256[..12.min(report.sha256.len())]
+            ),
+            Ok(Err(err)) => format!("[FAIL] Ошибка архиватора: {err}"),
+            Err(err) => format!("[FAIL] Поток Self-Test прерван: {err}"),
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_selftest_output(msg.into());
+            }
+        });
+    });
+}
+
+pub fn trigger_sqlite_selftest(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    let store = Arc::clone(&ctx.store);
+    ctx.runtime.spawn(async move {
+        let msg = tokio::task::spawn_blocking(move || {
+            let Ok(guard) = store.lock() else {
+                return "[FAIL] Не удалось получить блокировку SQLite".to_string();
+            };
+            match guard.integrity_check() {
+                Ok(res) => format!("[PASS] SQLite WAL PRAGMA integrity_check: {res}"),
+                Err(err) => format!("[FAIL] SQLite integrity_check: {err}"),
+            }
+        })
+        .await
+        .unwrap_or_else(|e| format!("[FAIL] Поток SQLite прерван: {e}"));
+
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_selftest_output(msg.into());
+            }
+        });
+    });
+}
+
+pub fn trigger_redacted_log_export(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    let logs_dir = ctx.paths.logs_dir.clone();
+    let export_path = ctx.paths.logs_dir.join("ai_diag_redacted.txt");
+    ctx.runtime.spawn(async move {
+        let text = build_redacted_log_export(&logs_dir, 120);
+        let status = match tokio::fs::write(&export_path, text).await {
+            Ok(()) => format!(
+                "Безопасный лог без секретов сохранён: {}",
+                export_path.display()
+            ),
+            Err(err) => format!("Не удалось сохранить лог: {err}"),
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_toast_text(status.into());
+            }
+        });
+    });
+}
+
+pub fn trigger_update_check(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    ctx.runtime.spawn(async move {
+        let status = match check_github_release("asrsafe", "asrsafe", &current).await {
+            Ok(UpdateCheckResult::UpToDate { current_version }) => {
+                format!("Установлена актуальная версия: v{current_version}")
+            }
+            Ok(UpdateCheckResult::UpdateAvailable { latest_version, .. }) => {
+                format!("Доступна новая версия: {latest_version} (требуется проверка SHA-256)")
+            }
+            Err(err) => {
+                tracing::warn!(target: "asrsafe::updater", error = %err, "Проверка обновлений недоступна");
+                "Не удалось связаться с GitHub Releases (проверьте сеть или имя репозитория)."
+                    .to_string()
+            }
+        };
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_update_status(status.into());
+            }
+        });
+    });
+}

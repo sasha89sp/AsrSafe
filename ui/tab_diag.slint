@@ -1,0 +1,178 @@
+// Вкладка 4: Диагностика, Анализатор узких мест и Обновления.
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, MetricTile, StatusBadge } from "widgets.slint";
+
+export component TabDiag inherits Flickable {
+    in property <string> error-headline: "Всё в порядке";
+    in property <string> error-detail: "Ошибок не обнаружено. Все подсистемы работают стабильно.";
+    in property <bool> has-errors: false;
+
+    in property <string> cpu-text: "0.0%";
+    in property <string> ram-text: "0.0 МБ";
+    in property <string> handles-text: "0";
+    in property <string> slow-ops-text: "0";
+    in property <string> selftest-output: "Нажмите кнопку проверки для запуска Self-Test.";
+    in property <string> update-status: "Текущая версия: v1.0.0";
+    in property <string> changelog-preview: "";
+
+    callback run-selftest-archiver();
+    callback run-selftest-sqlite();
+    callback copy-redacted-log();
+    callback check-updates();
+
+    viewport-height: content.preferred-height;
+
+    content := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Диагностика и Обновления";
+                    color: Theme.text-main;
+                    font-size: 17px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Понятный счётчик ошибок • CPU / RAM / Handles / >100 мс • GitHub Releases";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                }
+            }
+            ActionButton {
+                text: "Лог для ИИ (без секретов)";
+                primary: true;
+                clicked => { root.copy-redacted-log(); }
+            }
+        }
+
+        // Понятный счётчик ошибок
+        Rectangle {
+            border-radius: 9px;
+            background: root.has-errors ? Theme.danger-soft : Theme.success-soft;
+            border-width: 1px;
+            border-color: root.has-errors ? Theme.danger : Theme.success;
+
+            VerticalLayout {
+                padding: 11px;
+                spacing: 3px;
+                Text {
+                    text: root.error-headline;
+                    color: root.has-errors ? Theme.danger : Theme.success;
+                    font-size: 13px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.error-detail;
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // Анализатор узких мест
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "АНАЛИЗАТОР УЗКИХ МЕСТ (BOTTLENECK ANALYZER)";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge { text: "UI-поток не блокирован"; bg: Theme.success-soft; fg: Theme.success; }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    MetricTile { horizontal-stretch: 1; label: "CPU"; value: root.cpu-text; hint: "Норма < 10%"; value-color: Theme.success; }
+                    MetricTile { horizontal-stretch: 1; label: "RAM (ОЗУ)"; value: root.ram-text; hint: "RSS процесса"; value-color: Theme.accent; }
+                    MetricTile { horizontal-stretch: 1; label: "HANDLES"; value: root.handles-text; hint: "Контроль утечек"; }
+                    MetricTile { horizontal-stretch: 1; label: "> 100 МС"; value: root.slow-ops-text; hint: "Медленные операции"; value-color: Theme.warn; }
+                }
+            }
+        }
+
+        // Self-Test
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text {
+                    text: "ПРОВЕРКИ ЗДОРОВЬЯ (SELF-TEST)";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 700;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: "Тест архиватора (AES-256)";
+                        clicked => { root.run-selftest-archiver(); }
+                    }
+                    ActionButton {
+                        text: "SQLite integrity_check";
+                        clicked => { root.run-selftest-sqlite(); }
+                    }
+                }
+                Rectangle {
+                    border-radius: 7px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    VerticalLayout {
+                        padding: 9px;
+                        Text {
+                            text: root.selftest-output;
+                            color: Theme.text-main;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Обновление GitHub Releases + CHANGELOG.md
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ОБНОВЛЕНИЕ ЧЕРЕЗ GITHUB RELEASES";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    ActionButton {
+                        text: "Проверить обновления";
+                        clicked => { root.check-updates(); }
+                    }
+                }
+                Text {
+                    text: root.update-status;
+                    color: Theme.text-main;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.changelog-preview;
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,88 @@
+// Вкладка 2: Активная очередь.
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, MetricTile, ProgressBarFluent, StatusBadge } from "widgets.slint";
+
+export component TabQueue inherits Flickable {
+    in property <string> stage-text: "Очередь свободна • Готов к запуску";
+    in property <float> progress: 0.0;
+    in property <string> progress-label: "0%";
+    in property <string> current-batch: "—";
+    in property <string> speed-text: "0.0 МБ/с";
+    in property <string> done-text: "0 / 0";
+    callback start-clicked();
+    callback cancel-clicked();
+
+    viewport-height: content.preferred-height;
+
+    content := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: "Активная очередь";
+                color: Theme.text-main;
+                font-size: 17px;
+                font-weight: 700;
+            }
+            Text {
+                text: "Независимые пакеты Batch_001..NNN.zip (ZIP64 + AES-256) со скользящим буфером (макс. 2 тома)";
+                color: Theme.text-muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: "▶ Запустить очередь";
+                        primary: true;
+                        clicked => { root.start-clicked(); }
+                    }
+                    ActionButton {
+                        text: "✕ Отмена";
+                        clicked => { root.cancel-clicked(); }
+                    }
+                    StatusBadge {
+                        text: "USB → Облако: 0 ГБ на SSD";
+                        bg: Theme.success-soft;
+                        fg: Theme.success;
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: root.stage-text;
+                        color: Theme.text-muted;
+                        font-size: 11px;
+                    }
+                    Text {
+                        text: root.progress-label;
+                        color: Theme.text-main;
+                        font-size: 11px;
+                        font-weight: 700;
+                    }
+                }
+
+                ProgressBarFluent { progress: root.progress; }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    MetricTile { horizontal-stretch: 1; label: "ПАКЕТ"; value: root.current-batch; hint: "ZIP64 AES-256"; }
+                    MetricTile { horizontal-stretch: 1; label: "СКОРОСТЬ"; value: root.speed-text; hint: "Потоковая запись"; value-color: Theme.accent; }
+                    MetricTile { horizontal-stretch: 1; label: "ВЫПОЛНЕНО"; value: root.done-text; hint: "Докачка после сбоя"; value-color: Theme.success; }
+                }
+            }
+        }
+    }
+}

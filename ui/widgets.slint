@@ -1,0 +1,119 @@
+// Повторно используемые Fluent-компоненты AsrSafe.
+
+import { Theme } from "theme.slint";
+
+export component FluentCard inherits Rectangle {
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+export component StatusBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> bg: Theme.accent-soft;
+    in property <color> fg: Theme.accent;
+    border-radius: 99px;
+    background: bg;
+    height: 20px;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: root.fg;
+            font-size: 10px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 6px;
+    border-width: primary ? 0px : 1px;
+    border-color: danger ? Theme.danger : Theme.border-strong;
+    background: touch.has-hover
+        ? (primary ? Theme.accent-hover : Theme.bg-hover)
+        : (primary ? Theme.accent : (danger ? Theme.danger-soft : Theme.bg-surface));
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: primary ? Theme.accent-text : (danger ? Theme.danger : Theme.text-main);
+            font-size: 11px;
+            font-weight: primary ? 700 : 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component MetricTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> hint;
+    in property <color> value-color: Theme.text-main;
+
+    background: Theme.bg-input;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: Theme.border;
+    min-height: 66px;
+
+    VerticalLayout {
+        padding: 9px;
+        spacing: 2px;
+        Text {
+            text: root.label;
+            color: Theme.text-muted;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.value;
+            color: root.value-color;
+            font-size: 17px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.hint;
+            color: Theme.text-muted;
+            font-size: 10px;
+            overflow: elide;
+        }
+    }
+}
+
+export component ProgressBarFluent inherits Rectangle {
+    in property <float> progress: 0.0;
+    height: 8px;
+    border-radius: 99px;
+    background: Theme.bg-input;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: parent.width * max(0.0, min(1.0, root.progress));
+        border-radius: 99px;
+        background: Theme.accent;
+    }
+}

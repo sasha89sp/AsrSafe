@@ -1,0 +1,128 @@
+// Вкладка 5: Система и ОС (строгое разделение Windows / Android).
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+
+export component TabPlatform inherits Flickable {
+    in property <string> os-name: "Windows";
+    in property <bool> is-windows: true;
+    in property <bool> is-android: false;
+    in property <string> data-dir: "UserData\\";
+    in property <string> startup-log: "";
+    callback toggle-theme();
+    callback export-memo();
+
+    viewport-height: content.preferred-height;
+
+    content := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Система и ОС (" + root.os-name + ")";
+                    color: Theme.text-main;
+                    font-size: 17px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Настройки Windows и Android строго разделены в слое platform";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                }
+            }
+            ActionButton {
+                text: Theme.dark-mode ? "Светлая тема" : "Тёмная тема";
+                clicked => { root.toggle-theme(); }
+            }
+        }
+
+        // Только Windows
+        if root.is-windows : FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ТОЛЬКО WINDOWS (PORTABLE)";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge { text: root.data-dir; bg: Theme.success-soft; fg: Theme.success; }
+                }
+                Text {
+                    text: "• Трей (закрытие по «X» сворачивает в трей)\n• Named Mutex (Single Instance)\n• Wake Lock (SetThreadExecutionState) и детектор полноэкранных игр\n• Одноразовый сон / гибернация / выключение после очереди\n• Автозапуск выключен по умолчанию (с автопочинкой пути)";
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        text: "Экспорт памятки паролей";
+                        clicked => { root.export-memo(); }
+                    }
+                }
+            }
+        }
+
+        // Только Android
+        if root.is-android : FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ТОЛЬКО ANDROID";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                    StatusBadge { text: "Мобильный UI"; bg: Theme.accent-soft; fg: Theme.accent; }
+                }
+                Text {
+                    text: "• Ограничения «Только Wi-Fi» и «Только на зарядке»\n• Фоновый сервис с уведомлением\n• Скрываемая нижняя панель и выбор позиции статус-бара\n• Диалог ошибки при сбое запуска с пошаговым журналом старта";
+                    color: Theme.text-main;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // Общий блок пошагового журнала старта
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                Text {
+                    text: "ПОШАГОВЫЙ ЖУРНАЛ СТАРТА";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 700;
+                }
+                Rectangle {
+                    border-radius: 7px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    VerticalLayout {
+                        padding: 9px;
+                        Text {
+                            text: root.startup-log;
+                            color: Theme.text-main;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

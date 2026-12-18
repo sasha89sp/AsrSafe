@@ -1,0 +1,91 @@
+// Вкладка 3: Проводник облака и USB.
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+
+export component TabExplorer inherits Flickable {
+    in-out property <string> search-query: "";
+    in property <string> search-result: "Введите имя файла для поиска внутри зашифрованного index.zip.";
+    callback search-clicked(string);
+
+    viewport-height: content.preferred-height;
+
+    content := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: "Проводник облака и USB";
+                color: Theme.text-main;
+                font-size: 17px;
+                font-weight: 700;
+            }
+            Text {
+                text: "Поиск файла внутри 200 ГБ по index.zip и безопасное восстановление в новую папку";
+                color: Theme.text-muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 30px;
+                        border-radius: 6px;
+                        background: Theme.bg-input;
+                        border-width: 1px;
+                        border-color: Theme.border-strong;
+                        TextInput {
+                            x: 8px;
+                            y: 0px;
+                            width: parent.width - 16px;
+                            height: parent.height;
+                            text <=> root.search-query;
+                            color: Theme.text-main;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    ActionButton {
+                        text: "Найти в index.zip";
+                        primary: true;
+                        clicked => { root.search-clicked(root.search-query); }
+                    }
+                }
+                Text {
+                    text: root.search-result;
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text { text: "index.zip / README_RESTORE.txt / manifest.txt"; color: Theme.text-main; font-size: 12px; font-weight: 600; }
+                    StatusBadge { text: "SHA-256 готов"; bg: Theme.success-soft; fg: Theme.success; }
+                }
+                Text {
+                    text: "Полное дерево удалённых папок WebDAV, TeraBox, Google Drive и Dropbox подключается на Этапе 2.";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

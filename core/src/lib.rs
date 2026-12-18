@@ -1,0 +1,31 @@
+//! Чистое бизнес-ядро AsrSafe: модели, версионное слияние, переносимые пути,
+//! state-машины, диагностика, планировщик архивов и парсер AmneziaWG.
+//!
+//! Модуль не зависит от ОС, файловой системы, сети или Slint UI.
+
+pub mod amneziawg_conf;
+pub mod archive_plan;
+pub mod diagnostics;
+pub mod events;
+pub mod models;
+pub mod portability;
+pub mod revision;
+pub mod state_machine;
+
+pub use amneziawg_conf::{AmneziaWgConfig, AwgError};
+pub use archive_plan::{
+    plan_batches, planned_batch_name, ExcludeRules, FileCandidate, PlannedBatch,
+};
+pub use diagnostics::{
+    redact_secrets, DiagnosticSummary, HumanErrorItem, LogCategory, LogEntry, LogLevel, SlowOp,
+};
+pub use events::{AppEvent, HealthState, StartupReport, StartupStep, StartupStepEntry};
+pub use models::{
+    AppSettings, BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute,
+    PackMode, SidebarMode, StatusBarPosition, ThemeMode, UsbFallbackRule, UsbTargetMatcher,
+};
+pub use portability::{AnchorEnv, PathAnchor, PortablePath, ResolvedPathStatus};
+pub use revision::{merge_by_revision, Versioned};
+pub use state_machine::{
+    CloudLockStatus, QueueAction, QueueState, QueueStateMachine, RotationDecision, RotationGuard,
+};

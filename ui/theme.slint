@@ -1,0 +1,28 @@
+// Палитра Windows 11 Fluent (Тёмная / Светлая + акцент).
+
+export global Theme {
+    in-out property <bool> dark-mode: true;
+    in-out property <color> accent: #2dd4bf;
+    in-out property <color> accent-hover: #14b8a6;
+    in-out property <color> accent-text: #041d1a;
+    in-out property <color> accent-soft: #2dd4bf26;
+
+    out property <color> bg-app: dark-mode ? #11151d : #f3f6fa;
+    out property <color> bg-surface: dark-mode ? #161b24 : #ffffff;
+    out property <color> bg-card: dark-mode ? #1d232f : #ffffff;
+    out property <color> bg-input: dark-mode ? #141923 : #f8fafc;
+    out property <color> bg-hover: dark-mode ? #ffffff12 : #0f172a0f;
+    out property <color> border: dark-mode ? #ffffff17 : #0f172a18;
+    out property <color> border-strong: dark-mode ? #ffffff29 : #0f172a2e;
+    out property <color> text-main: dark-mode ? #f1f5f9 : #0f172a;
+    out property <color> text-muted: dark-mode ? #8b98ab : #64748b;
+
+    out property <color> success: #10b981;
+    out property <color> success-soft: #10b98126;
+    out property <color> warn: #f59e0b;
+    out property <color> warn-soft: #f59e0b29;
+    out property <color> danger: #ef4444;
+    out property <color> danger-soft: #ef444429;
+    out property <color> purple: #a855f7;
+    out property <color> purple-soft: #a855f729;
+}

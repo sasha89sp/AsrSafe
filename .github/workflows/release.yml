@@ -1,0 +1,59 @@
+name: AsrSafe Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows-portable:
+    name: Windows x86_64 Portable (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "windows-release"
+
+      - name: Build portable release binary
+        run: cargo build --release --bin AsrSafe --target x86_64-pc-windows-msvc
+
+      - name: Package portable binary and compute SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          $src = "target/x86_64-pc-windows-msvc/release/AsrSafe.exe"
+          $dst = "dist-release/AsrSafe-windows-x86_64-portable.exe"
+          Copy-Item $src $dst
+          $hash = (Get-FileHash -Algorithm SHA256 $dst).Hash.ToLower()
+          "$hash  AsrSafe-windows-x86_64-portable.exe" | Set-Content -Path "$dst.sha256" -NoNewline
+          Write-Host "SHA-256: $hash"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AsrSafe-windows-x86_64-portable
+          path: |
+            dist-release/AsrSafe-windows-x86_64-portable.exe
+            dist-release/AsrSafe-windows-x86_64-portable.exe.sha256
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/AsrSafe-windows-x86_64-portable.exe
+            dist-release/AsrSafe-windows-x86_64-portable.exe.sha256
+          body_path: CHANGELOG.md

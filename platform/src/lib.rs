@@ -1,0 +1,45 @@
+//! Единственный ОС-зависимый слой `platform`.
+//! Переключает реализации через `#[cfg(target_os = ...)]` и предоставляет
+//! общий перехватчик паник с записью в `UserData/logs/crash.log`.
+
+pub mod common;
+
+#[cfg_attr(target_os = "windows", path = "windows.rs")]
+#[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(
+    not(any(target_os = "windows", target_os = "android")),
+    path = "fallback.rs"
+)]
+mod impl_os;
+
+use std::io::Write;
+use std::path::PathBuf;
+
+use chrono::Utc;
+
+pub use common::{PlatformCapabilities, PlatformPaths, PowerAction, UsbDeviceInfo};
+pub use impl_os::{
+    acquire_single_instance, capabilities, execute_power_action, is_fullscreen_game_active,
+    process_handle_count, resolve_paths, scan_usb_targets, set_wake_lock, SingleInstanceGuard,
+};
+
+/// Устанавливает глобальный `panic_hook`, который записывает стек и сообщение паники
+/// в `crash.log` (работает в release благодаря `panic = "unwind"`).
+pub fn install_panic_hook(crash_log_path: PathBuf) {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(parent) = crash_log_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let timestamp = Utc::now().to_rfc3339();
+        let entry = format!("[{timestamp}] PANIC: {info}\n");
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&crash_log_path)
+        {
+            let _ = file.write_all(entry.as_bytes());
+        }
+        default_hook(info);
+    }));
+}

@@ -1,0 +1,43 @@
+// Фирменный логотип «Замок-Блок» (чистый вектор Slint, без внешних зависимостей).
+
+export component LockBlockLogo inherits Rectangle {
+    in property <length> size: 22px;
+    width: size;
+    height: size;
+    border-radius: size * 0.23;
+    background: @linear-gradient(135deg, #0d9488 0%, #1d4ed8 100%);
+    border-width: 1px;
+    border-color: #ffffff38;
+
+    // Дужка замка
+    Rectangle {
+        x: parent.width * 0.34;
+        y: parent.height * 0.20;
+        width: parent.width * 0.32;
+        height: parent.height * 0.30;
+        border-radius: self.width * 0.5;
+        border-width: max(1.5px, parent.width * 0.075);
+        border-color: #ffffff;
+        background: transparent;
+    }
+
+    // Белый блок замка
+    Rectangle {
+        x: parent.width * 0.25;
+        y: parent.height * 0.42;
+        width: parent.width * 0.50;
+        height: parent.height * 0.38;
+        border-radius: parent.width * 0.11;
+        background: #ffffff;
+
+        // Скважина
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.width * 0.24;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #0f172a;
+        }
+    }
+}

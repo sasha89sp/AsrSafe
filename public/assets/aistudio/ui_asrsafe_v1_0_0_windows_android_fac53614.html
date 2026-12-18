@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AsrSafe v1.0.0 — Финальный UI-симулятор (Rust + Slint)</title>
+<style>
+  :root {
+    --accent: #2dd4bf;
+    --accent-hover: #14b8a6;
+    --accent-text: #041d1a;
+    --accent-soft: rgba(45, 212, 191, 0.15);
+    --bg-stage: #070a0f;
+    --bg-app: #11151d;
+    --bg-surface: rgba(22, 27, 36, 0.96);
+    --bg-card: rgba(29, 35, 47, 0.9);
+    --bg-input: #141923;
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --text-main: #f1f5f9;
+    --text-muted: #8b98ab;
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.15);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.16);
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.16);
+    --purple: #a855f7;
+    --purple-soft: rgba(168, 85, 247, 0.16);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --font: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    --mono: 'Cascadia Code', 'Consolas', 'JetBrains Mono', monospace;
+  }
+
+  [data-theme="light"] {
+    --accent: #0d9488;
+    --accent-hover: #0f766e;
+    --accent-text: #ffffff;
+    --accent-soft: rgba(13, 148, 136, 0.12);
+    --bg-stage: #d9e2ec;
+    --bg-app: #f3f6fa;
+    --bg-surface: rgba(255, 255, 255, 0.96);
+    --bg-card: rgba(255, 255, 255, 0.94);
+    --bg-input: #f8fafc;
+    --bg-hover: rgba(15, 23, 42, 0.05);
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font); }
+
+  body {
+    background: radial-gradient(circle at top center, #131c2b 0%, var(--bg-stage) 75%);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  [data-theme="light"] body {
+    background: radial-gradient(circle at top center, #eef3f9 0%, var(--bg-stage) 75%);
+  }
+
+  /* ==================== SIMULATOR BAR ==================== */
+  .sim-bar {
+    background: #0b0f16;
+    color: #e2e8f0;
+    border-bottom: 1px solid #222a38;
+    padding: 7px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    flex-shrink: 0;
+    z-index: 100;
+  }
+  .sim-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .sim-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c899e; }
+  .sim-btn {
+    background: #18202c; color: #cbd5e1; border: 1px solid #2d3748;
+    border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: 0.15s;
+  }
+  .sim-btn:hover { background: #242e3f; color: #fff; }
+  .sim-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
+  .sim-dot-btn { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: 0.15s; }
+  .sim-dot-btn.active { border-color: #fff; transform: scale(1.1); }
+
+  /* ==================== STAGE & FRAME ==================== */
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: hidden; }
+  .app-frame {
+    background: var(--bg-app); color: var(--text-main);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.6);
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 0.22s ease;
+  }
+  .app-frame.win-full { width: 1140px; height: 750px; max-width: 100%; max-height: 100%; border-radius: 12px; }
+  .app-frame.win-compact { width: 540px; height: 700px; max-width: 100%; max-height: 100%; border-radius: 12px; }
+  .app-frame.android { width: 390px; height: 760px; max-width: 100%; max-height: 100%; border-radius: 28px; border: 5px solid #2b3341; }
+
+  /* ==================== WINDOWS TITLEBAR & ANDROID HEADER ==================== */
+  .win-titlebar {
+    height: 36px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+    padding: 0 10px 0 12px; display: flex; align-items: center; justify-content: space-between;
+    user-select: none; flex-shrink: 0;
+  }
+  .win-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; min-width: 0; }
+  .win-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-ctrls { display: flex; gap: 4px; flex-shrink: 0; }
+  .win-ctrl {
+    width: 28px; height: 24px; border: none; background: transparent; color: var(--text-muted);
+    border-radius: 5px; cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center;
+  }
+  .win-ctrl:hover { background: var(--bg-hover); color: var(--text-main); }
+  .win-ctrl.close:hover { background: var(--danger); color: #fff; }
+
+  .mob-notch {
+    height: 24px; background: var(--bg-surface); padding: 0 16px;
+    display: none; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--text-muted); flex-shrink: 0; user-select: none;
+  }
+  .mob-pill { width: 64px; height: 12px; background: rgba(0, 0, 0, 0.4); border-radius: 99px; }
+  .mob-header {
+    height: 48px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+    padding: 0 12px; display: none; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+
+  /* ==================== WORKSPACE & SIDEBAR ==================== */
+  .workspace { flex: 1; display: flex; overflow: hidden; position: relative; min-height: 0; }
+  .win-sidebar {
+    width: 218px; background: var(--bg-surface); border-right: 1px solid var(--border);
+    padding: 8px; display: flex; flex-direction: column; gap: 3px; flex-shrink: 0;
+    transition: width 0.2s ease; user-select: none;
+  }
+  .win-sidebar.icons-only { width: 56px; align-items: center; }
+  .win-sidebar.icons-only .nav-txt,
+  .win-sidebar.icons-only .sb-health-txt,
+  .win-sidebar.icons-only .nav-badge { display: none; }
+  .win-sidebar.hidden { display: none; }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: 7px; border: none; background: transparent; color: var(--text-muted);
+    font-size: 12px; font-weight: 500; cursor: pointer; width: 100%; text-align: left;
+    transition: 0.14s; white-space: nowrap;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text-main); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-badge {
+    margin-left: auto; font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 99px; background: var(--warn-soft); color: var(--warn);
+  }
+  .nav-badge.err { background: var(--danger-soft); color: var(--danger); }
+
+  .sb-health {
+    margin-top: auto; padding: 8px; border-radius: 8px; background: var(--bg-card);
+    border: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+  }
+  .sb-health-txt { min-width: 0; }
+  .sb-health-title { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-health-sub { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Android Drawer */
+  .drawer-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.58); z-index: 35; display: none; }
+  .drawer-backdrop.open { display: block; }
+  .mob-drawer {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 252px;
+    background: var(--bg-surface); border-right: 1px solid var(--border);
+    padding: 12px 10px; z-index: 40; display: flex; flex-direction: column; gap: 4px;
+    transform: translateX(-100%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .mob-drawer.open { transform: translateX(0); }
+
+  /* ==================== CONTENT & CARDS ==================== */
+  .tab-view {
+    flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  }
+  .app-frame.win-compact .tab-view,
+  .app-frame.android .tab-view { padding: 11px; gap: 10px; }
+  .tab-view.hidden { display: none; }
+
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .page-title { font-size: 17px; font-weight: 700; line-height: 1.25; }
+  .page-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .card-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  .flex-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .flex-wrap { flex-wrap: wrap; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .grid-clouds { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
+
+  .app-frame.win-compact .grid-3,
+  .app-frame.win-compact .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-frame.android .grid-2,
+  .app-frame.android .grid-3,
+  .app-frame.android .grid-4,
+  .app-frame.android .grid-clouds { grid-template-columns: 1fr; }
+
+  .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .mono { font-family: var(--mono); }
+
+  /* Controls */
+  .btn {
+    background: var(--bg-surface); color: var(--text-main); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 6px 10px; font-size: 11px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: 0.14s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-soft { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .btn-warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.4); color: var(--warn); }
+  .btn-danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.4); color: var(--danger); }
+  .btn-sm { padding: 4px 8px; font-size: 11px; }
+  .btn-icon { width: 30px; height: 30px; padding: 0; }
+
+  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 6px 9px; font-size: 12px; width: 100%; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  label.fld-lbl { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+    border-radius: 99px; font-size: 10px; font-weight: 600; white-space: nowrap;
+  }
+  .b-ok { background: var(--success-soft); color: var(--success); }
+  .b-warn { background: var(--warn-soft); color: var(--warn); }
+  .b-err { background: var(--danger-soft); color: var(--danger); }
+  .b-accent { background: var(--accent-soft); color: var(--accent); }
+  .b-purple { background: var(--purple-soft); color: var(--purple); }
+  .b-muted { background: var(--bg-hover); color: var(--text-muted); border: 1px solid var(--border); }
+
+  .route-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; cursor: pointer; border: 1px solid transparent; transition: 0.14s;
+  }
+  .route-chip.awg { background: rgba(16, 185, 129, 0.16); color: #10b981; border-color: rgba(16, 185, 129, 0.35); }
+  .route-chip.proxy { background: var(--accent-soft); color: var(--accent); border-color: rgba(45, 212, 191, 0.35); }
+  .route-chip.direct { background: var(--bg-hover); color: var(--text-muted); border-color: var(--border); }
+
+  .storage-card {
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0;
+  }
+  .storage-card.usb-card { border-left: 3px solid var(--warn); }
+  .storage-card.usb-card.connected { border-left-color: var(--success); }
+
+  .folder-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+
+  .prog-track { width: 100%; height: 8px; background: var(--bg-input); border-radius: 99px; border: 1px solid var(--border); overflow: hidden; }
+  .prog-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s ease; }
+
+  .slot-box {
+    background: var(--bg-input); border: 1px dashed var(--border-strong); border-radius: 8px;
+    padding: 9px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px;
+  }
+  .slot-box.active { border-style: solid; border-color: var(--accent); }
+  .slot-box.usb-active { border-style: solid; border-color: var(--success); }
+
+  .h-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .h-dot.ok { background: var(--success); }
+  .h-dot.sync { background: var(--warn); animation: pulse 1.4s infinite; }
+  .h-dot.err { background: var(--danger); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  .exp-item {
+    padding: 9px 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; border-bottom: 1px solid var(--border); transition: background 0.12s;
+  }
+  .exp-item:last-child { border-bottom: none; }
+  .exp-item.dir { cursor: pointer; }
+  .exp-item.dir:hover { background: var(--bg-hover); }
+
+  .log-entry { background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .log-summary { padding: 8px 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+  .log-summary:hover { background: var(--bg-hover); }
+  .log-details {
+    display: none; padding: 8px 10px; border-top: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.18); font-family: var(--mono); font-size: 11px; color: var(--text-muted); line-height: 1.5; word-break: break-all;
+  }
+  .log-entry.expanded .log-details { display: block; }
+
+  .statusbar {
+    height: 30px; background: var(--bg-surface); border-top: 1px solid var(--border);
+    padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 11px; color: var(--text-muted); flex-shrink: 0; user-select: none;
+  }
+  .statusbar.top-pos { border-top: none; border-bottom: 1px solid var(--border); }
+
+  .mob-bottom-nav {
+    height: 54px; background: var(--bg-surface); border-top: 1px solid var(--border);
+    display: none; align-items: center; justify-content: space-around; flex-shrink: 0; user-select: none;
+  }
+  .mob-tab {
+    background: transparent; border: none; color: var(--text-muted);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 10px; font-weight: 500; cursor: pointer; padding: 4px 8px;
+  }
+  .mob-tab.active { color: var(--accent); font-weight: 700; }
+
+  .modal-overlay {
+    position: absolute; inset: 0; background: rgba(0, 0, 0, 0.68);
+    display: none; align-items: center; justify-content: center; padding: 12px; z-index: 60;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 14px;
+    width: 100%; max-width: 470px; max-height: 92%; overflow-y: auto; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 11px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  .toast {
+    position: absolute; top: 44px; right: 12px; max-width: 310px;
+    background: var(--bg-surface); border: 1px solid var(--accent); border-radius: 9px;
+    padding: 9px 12px; font-size: 11px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); z-index: 80; display: none;
+  }
+  .tray-toast {
+    position: absolute; bottom: 38px; right: 12px; width: 275px;
+    background: var(--bg-surface); border: 1px solid var(--accent); border-radius: 11px;
+    padding: 12px; font-size: 12px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55); z-index: 75; display: none;
+  }
+
+  .banner {
+    padding: 9px 11px; border-radius: 9px; font-size: 11px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .banner-err { background: var(--danger-soft); border: 1px solid rgba(239, 68, 68, 0.4); }
+  .banner-warn { background: var(--warn-soft); border: 1px solid rgba(245, 158, 11, 0.4); }
+  .banner-ok { background: var(--success-soft); border: 1px solid rgba(16, 185, 129, 0.35); }
+
+  .chk-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .chk-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+  <!-- ==================== SIMULATOR BAR ==================== -->
+  <div class="sim-bar">
+    <div class="sim-group">
+      <span class="sim-lbl">Платформа:</span>
+      <button id="sim-win-full" class="sim-btn active" onclick="setPlatform('win-full')">Windows (1140px)</button>
+      <button id="sim-win-compact" class="sim-btn" onclick="setPlatform('win-compact')">Windows (Сжатое 540px)</button>
+      <button id="sim-android" class="sim-btn" onclick="setPlatform('android')">Android (390px)</button>
+    </div>
+
+    <div class="sim-group">
+      <button class="sim-btn" onclick="toggleTheme()"><span id="theme-ico">☀️</span> Тема</button>
+      <button class="sim-dot-btn active" style="background:#2dd4bf" title="Бирюза AsrSafe" onclick="setAccent('#2dd4bf', '#14b8a6', '#041d1a', this)"></button>
+      <button class="sim-dot-btn" style="background:#3b82f6" title="Синий Windows" onclick="setAccent('#3b82f6', '#2563eb', '#ffffff', this)"></button>
+      <button class="sim-dot-btn" style="background:#a855f7" title="Фиолет" onclick="setAccent('#a855f7', '#9333ea', '#ffffff', this)"></button>
+    </div>
+
+    <div class="sim-group" id="sim-win-menu-grp">
+      <span class="sim-lbl">Меню:</span>
+      <button id="sb-full" class="sim-btn active" onclick="setSidebarMode('full')">Значки + текст</button>
+      <button id="sb-icons" class="sim-btn" onclick="setSidebarMode('icons')">Только значки</button>
+      <button id="sb-hidden" class="sim-btn" onclick="setSidebarMode('hidden')">Скрыто</button>
+    </div>
+
+    <div class="sim-group">
+      <span class="sim-lbl">Здоровье:</span>
+      <button id="hlth-ok" class="sim-btn active" onclick="setCloudHealth('ok')">● Норма</button>
+      <button id="hlth-sync" class="sim-btn" onclick="setCloudHealth('sync')">● Загрузка</button>
+      <button id="hlth-err" class="sim-btn" onclick="setCloudHealth('err')">● Ошибка ndus</button>
+    </div>
+  </div>
+
+  <!-- ==================== STAGE ==================== -->
+  <div class="stage">
+    <div id="app-frame" class="app-frame win-full">
+
+      <!-- WINDOWS TITLEBAR WITH "ЗАМОК-БЛОК" ICON -->
+      <div id="win-titlebar" class="win-titlebar">
+        <div class="win-title">
+          <div class="js-app-logo" style="width:18px; height:18px; flex-shrink:0;"></div>
+          <span>AsrSafe v1.0.0 — Portable (UserData\)</span>
+        </div>
+        <div class="win-ctrls">
+          <button class="win-ctrl" title="Свернуть" onclick="showToast('Окно свёрнуто на панель задач')">—</button>
+          <button class="win-ctrl" title="Сжатый вид 540px" onclick="toggleCompact()">❐</button>
+          <button class="win-ctrl close" title="Свернуть в системный трей" onclick="minimizeToTray()">✕</button>
+        </div>
+      </div>
+
+      <!-- ANDROID HEADER -->
+      <div id="mob-notch" class="mob-notch">
+        <strong>12:17</strong>
+        <div class="mob-pill"></div>
+        <span>Wi-Fi • 94%</span>
+      </div>
+      <div id="mob-header" class="mob-header">
+        <button class="btn btn-sm" onclick="toggleDrawer(true)">☰ Меню</button>
+        <div class="flex-row">
+          <div class="js-app-logo" style="width:20px; height:20px;"></div>
+          <strong style="font-size:14px;">AsrSafe</strong>
+          <span style="font-size:10px; color:var(--text-muted);">v1.0.0</span>
+        </div>
+        <button class="btn btn-sm" onclick="switchTab('diag')">
+          <span class="h-dot ok js-h-dot"></span>
+          <span class="js-h-short">Норма</span>
+        </button>
+      </div>
+
+      <!-- ANDROID STATUS BAR (TOP) -->
+      <div id="mob-status-top" class="statusbar top-pos" style="display:none;">
+        <div class="flex-row truncate">
+          <span class="h-dot ok js-h-dot"></span>
+          <span class="truncate js-h-label">Облака и USB: норма</span>
+        </div>
+        <span style="flex-shrink:0;">ОЗУ: <span class="js-ram">23.4</span> МБ</span>
+      </div>
+
+      <!-- ==================== WORKSPACE ==================== -->
+      <div id="workspace" class="workspace">
+
+        <!-- WINDOWS SIDEBAR -->
+        <aside id="win-sidebar" class="win-sidebar">
+          <button class="nav-item active" data-tab="sync" onclick="switchTab('sync')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            <span class="nav-txt">Задачи и Облака</span>
+          </button>
+          <button class="nav-item" data-tab="queue" onclick="switchTab('queue')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+            <span class="nav-txt">Активная очередь</span>
+            <span id="sb-q-badge" class="nav-badge" style="display:none;">200ГБ</span>
+          </button>
+          <button class="nav-item" data-tab="explorer" onclick="switchTab('explorer')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span class="nav-txt">Проводник облака</span>
+          </button>
+          <button class="nav-item" data-tab="diag" onclick="switchTab('diag')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span class="nav-txt">Диагностика и Обновл.</span>
+            <span id="sb-err-badge" class="nav-badge err">2</span>
+          </button>
+          <button class="nav-item" data-tab="platform" onclick="switchTab('platform')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="nav-txt">Система и ОС</span>
+          </button>
+
+          <div class="sb-health">
+            <span class="h-dot ok js-h-dot"></span>
+            <div class="sb-health-txt">
+              <div class="sb-health-title js-h-label">Облака и USB: норма</div>
+              <div class="sb-health-sub js-h-sub">AmneziaWG активен</div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- ANDROID SLIDE DRAWER -->
+        <div id="drawer-backdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+        <aside id="mob-drawer" class="mob-drawer">
+          <div class="row" style="padding: 4px 6px 10px; border-bottom: 1px solid var(--border); margin-bottom:4px;">
+            <div class="flex-row">
+              <div class="js-app-logo" style="width:20px; height:20px;"></div>
+              <strong style="font-size:14px;">AsrSafe Android</strong>
+            </div>
+            <button class="btn btn-sm" onclick="toggleDrawer(false)">✕</button>
+          </div>
+          <button class="nav-item active" data-tab="sync" onclick="switchTab('sync'); toggleDrawer(false)">☁️ <span>Задачи и Облака</span></button>
+          <button class="nav-item" data-tab="queue" onclick="switchTab('queue'); toggleDrawer(false)">⬆️ <span>Активная очередь</span></button>
+          <button class="nav-item" data-tab="explorer" onclick="switchTab('explorer'); toggleDrawer(false)">📁 <span>Проводник облака</span></button>
+          <button class="nav-item" data-tab="diag" onclick="switchTab('diag'); toggleDrawer(false)">🩺 <span>Диагностика и Обновл.</span></button>
+          <button class="nav-item" data-tab="platform" onclick="switchTab('platform'); toggleDrawer(false)">📱 <span>Система и ОС</span></button>
+          <div style="margin-top:auto; font-size:11px; color:var(--text-muted); padding-top:8px; border-top:1px solid var(--border);">
+            Свайп от левого края открывает и закрывает боковую панель.
+          </div>
+        </aside>
+
+        <!-- ==================== TAB 1: ЗАДАЧИ И ОБЛАКА ==================== -->
+        <section id="tab-sync" class="tab-view">
+          <div id="ndus-banner" class="banner banner-err" style="display:none;">
+            <div class="truncate"><strong>⚠ TeraBox (errno -6):</strong> Сессия cookie <code>ndus</code> истекла — очередь на паузе.</div>
+            <button class="btn btn-danger btn-sm" onclick="openCloudInfo()">Обновить ndus</button>
+          </div>
+
+          <div class="page-head">
+            <div>
+              <div class="page-title">Задачи и Облака</div>
+              <div class="page-sub">Правило 3-2-1: Флешка USB → Облако (ZIP64 + AES-256 для WinRAR) • Изолированный AmneziaWG</div>
+            </div>
+          </div>
+
+          <!-- Хранилища и Облака -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-lbl">Хранилища, Облака и Маршрут сети</span>
+              <div class="flex-row flex-wrap">
+                <button class="btn btn-sm" onclick="openNetworkModal('terabox')">🛡️ Сеть / AmneziaWG</button>
+                <button class="btn btn-primary btn-sm" onclick="showToast('Мастер добавления облака (WebDAV / TeraBox / GDrive / Dropbox / USB)')">+ Добавить</button>
+              </div>
+            </div>
+
+            <div class="grid-clouds">
+              <div class="storage-card">
+                <div class="row">
+                  <strong class="truncate">TeraBox</strong>
+                  <span id="tb-pill" class="badge b-ok">Активен</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);">820 / 1024 ГБ • cookie ndus + auto jsToken</div>
+                <div class="row" style="margin-top:2px;">
+                  <button id="route-btn-terabox" class="route-chip awg" onclick="openNetworkModal('terabox')">🛡️ AmneziaWG (Userspace)</button>
+                </div>
+              </div>
+
+              <div id="usb-storage-card" class="storage-card usb-card connected">
+                <div class="row">
+                  <strong class="truncate">💾 Флешка (USB)</strong>
+                  <span id="usb-status-badge" class="badge b-ok">Подключена</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);">
+                  Метка: <strong>BACKUP_USB</strong> (S/N: 4F9A-82C1)<br>
+                  Маркер <code>.asrbox_target</code> • <code>sync_all()</code> Flush
+                </div>
+                <div class="row" style="margin-top:2px;">
+                  <span id="usb-space-txt" style="font-size:10px; color:var(--success); font-weight:600;">Свободно: 238 / 256 ГБ</span>
+                  <button id="usb-toggle-btn" class="btn btn-sm" onclick="toggleUsbConnected()">⏏ Извлечь</button>
+                </div>
+              </div>
+
+              <div class="storage-card">
+                <div class="row">
+                  <strong class="truncate">Облако Mail.ru</strong>
+                  <span class="badge b-ok">WebDAV</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);">94 / 128 ГБ • WebDAV + Я.Диск</div>
+                <div class="row" style="margin-top:2px;">
+                  <button id="route-btn-webdav" class="route-chip direct" onclick="openNetworkModal('webdav')">🌐 Напрямую (Direct)</button>
+                </div>
+              </div>
+
+              <div class="storage-card">
+                <div class="row">
+                  <strong class="truncate">Google Диск</strong>
+                  <span id="gd-mode-badge" class="badge b-accent">Общая папка</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);" id="gd-sub-txt">ID: 1X9kLm_Drop • Без входа на ПК</div>
+                <div class="row" style="margin-top:2px;">
+                  <button id="route-btn-gdrive" class="route-chip proxy" onclick="openNetworkModal('gdrive')">🔀 Прокси (SOCKS5)</button>
+                  <button class="btn btn-sm" onclick="toggleGDriveMode()" title="Переключить OAuth 2.0 / Общая папка">⇄</button>
+                </div>
+              </div>
+
+              <div class="storage-card">
+                <div class="row">
+                  <strong class="truncate">Dropbox</strong>
+                  <span class="badge b-muted">OAuth 2.0</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted);">1.4 / 2.0 ГБ • API v2 upload_session</div>
+                <div class="row" style="margin-top:2px;">
+                  <button id="route-btn-dropbox" class="route-chip direct" onclick="openNetworkModal('dropbox')">🌐 Напрямую (Direct)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Компактные карточки папок -->
+          <div class="row" style="padding: 0 2px;">
+            <span class="card-lbl">Задачи синхронизации (2)</span>
+            <button class="btn btn-sm" onclick="showToast('Открыт системный выбор папки (с сохранением относительного якоря)')">+ Добавить папку</button>
+          </div>
+
+          <div class="folder-card">
+            <div style="flex:1; min-width:200px;">
+              <div class="flex-row">
+                <strong class="truncate" style="font-size:13px;">D:\GAMES\SuperMeatBoy</strong>
+                <span style="font-size:11px; color:var(--text-muted); flex-shrink:0;">200.0 ГБ</span>
+              </div>
+              <div class="flex-row flex-wrap" style="margin-top:6px;">
+                <span id="f1-mode-b" class="badge b-accent">AES-256 ZIP64 • Пакеты 3.8 ГБ • INC</span>
+                <span id="f1-chain-b" class="badge b-ok">Цепочка: USB → TeraBox</span>
+                <span class="badge b-warn">🛡️ Защита ротации &gt;50%</span>
+                <span class="badge b-purple">🛡️ AmneziaWG</span>
+              </div>
+              <div id="f1-status" style="font-size:11px; color:var(--text-muted); margin-top:6px;">
+                Ожидает запуска • Без двойного шифрования (0 ГБ на SSD)
+              </div>
+            </div>
+            <div class="flex-row" style="flex-shrink:0;">
+              <button class="btn btn-primary btn-icon" title="Запустить бэкап" onclick="runFromFolderCard()">▶</button>
+              <button class="btn" onclick="openTaskModal(1)">⚙ Настроить</button>
+            </div>
+          </div>
+
+          <div class="folder-card">
+            <div style="flex:1; min-width:200px;">
+              <div class="flex-row">
+                <strong class="truncate" style="font-size:13px;">%DOCUMENTS%\Work_Projects</strong>
+                <span style="font-size:11px; color:var(--text-muted); flex-shrink:0;">4.2 ГБ</span>
+              </div>
+              <div class="flex-row flex-wrap" style="margin-top:6px;">
+                <span class="badge b-accent">AES-256 • Пакеты 2.0 ГБ • INC</span>
+                <span class="badge b-ok">🔗 Переносимый якорь (%DOCUMENTS%)</span>
+                <span class="badge b-muted">→ Google Диск + Mail.ru</span>
+              </div>
+              <div style="font-size:11px; color:var(--success); margin-top:6px;">
+                Синхронизировано ✓ • Путь не потеряется при переносе на другой ПК
+              </div>
+            </div>
+            <div class="flex-row" style="flex-shrink:0;">
+              <button class="btn btn-primary btn-icon" title="Запустить бэкап" onclick="runFromFolderCard()">▶</button>
+              <button class="btn" onclick="openTaskModal(2)">⚙ Настроить</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: АКТИВНАЯ ОЧЕРЕДЬ ==================== -->
+        <section id="tab-queue" class="tab-view hidden">
+          <div class="page-head">
+            <div>
+              <div class="page-title">Активная очередь (200 ГБ / 53 пакета)</div>
+              <div class="page-sub">Независимые пакеты Batch_001..053.zip (ZIP64 + AES-256) с докачкой после обрыва</div>
+            </div>
+            <span id="q-wakelock-badge" class="badge b-warn" style="display:none; padding:4px 9px;">🔋 Wake Lock активен</span>
+          </div>
+
+          <div class="card">
+            <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+              <span style="font-size:11px; color:var(--text-muted); font-weight:600;">Режим конвейера:</span>
+              <div class="flex-row flex-wrap">
+                <button id="qmode-usb" class="btn btn-primary btn-sm" onclick="setQueueMode('usb-chain')">💾 Цепочка USB → TeraBox (AWG)</button>
+                <button id="qmode-ssd" class="btn btn-sm" onclick="setQueueMode('ssd-buffer')">⚡ Прямой буфер SSD (макс. 7.6 ГБ)</button>
+              </div>
+            </div>
+
+            <div class="flex-row flex-wrap">
+              <button id="btn-q-start" class="btn btn-primary" onclick="startQueue()">▶ Запустить 200 ГБ</button>
+              <button id="btn-q-pause" class="btn" disabled onclick="togglePauseQueue()">⏸ Пауза</button>
+              <button id="btn-q-outage" class="btn btn-warn" disabled onclick="simulateOutage()">⚡ Обрыв света (Resume)</button>
+              <button class="btn btn-danger" onclick="simulateAnomaly50()">⚠️ Тест аномалии &gt;50%</button>
+              <button id="btn-q-cancel" class="btn" disabled onclick="cancelQueue()">✕ Отмена</button>
+            </div>
+
+            <div id="q-outage-banner" class="banner banner-warn" style="display:none;"><div id="q-outage-text"></div></div>
+            <div id="q-anomaly-banner" class="banner banner-err" style="display:none;">
+              <div><strong>🛡️ Защита ротации (&gt;50% изменений):</strong> Изменено/удалено 64% файлов. Автоудаление старой копии в облаке поставлено на паузу!</div>
+              <div class="flex-row">
+                <button class="btn btn-sm" onclick="document.getElementById('q-anomaly-banner').style.display='none'; showToast('Старая копия защищена')">Оставить старую</button>
+                <button class="btn btn-danger btn-sm" onclick="document.getElementById('q-anomaly-banner').style.display='none'; showToast('Ротация подтверждена')">Подтвердить</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="row" style="margin-bottom:5px; font-size:11px;">
+                <span id="q-stage-txt" style="color:var(--text-muted);">Очередь свободна • Готов к запуску</span>
+                <strong id="q-pct">0%</strong>
+              </div>
+              <div class="prog-track"><div id="q-bar" class="prog-fill"></div></div>
+            </div>
+
+            <div class="grid-4">
+              <div class="storage-card" style="padding:7px 9px; gap:2px;">
+                <span class="card-lbl">Текущий пакет</span>
+                <strong id="q-batch-name" class="mono truncate" style="font-size:12px;">—</strong>
+              </div>
+              <div class="storage-card" style="padding:7px 9px; gap:2px;">
+                <span class="card-lbl">Скорость</span>
+                <strong id="q-speed" style="font-size:12px; color:var(--accent);">0.0 МБ/с</strong>
+              </div>
+              <div class="storage-card" style="padding:7px 9px; gap:2px;">
+                <span class="card-lbl">Осталось (ETA)</span>
+                <strong id="q-eta" style="font-size:12px;">—</strong>
+              </div>
+              <div class="storage-card" style="padding:7px 9px; gap:2px;">
+                <span class="card-lbl">Выполнено</span>
+                <strong id="q-done" style="font-size:12px; color:var(--success);">0 / 53</strong>
+              </div>
+            </div>
+
+            <div>
+              <div class="row" style="margin-bottom:6px; font-size:11px;">
+                <strong id="q-pipe-title">Цепочка: Шаг 1 (Флешка BACKUP_USB • sync_all) → Шаг 2 (TeraBox через AmneziaWG)</strong>
+                <span id="q-ssd-usage" style="color:var(--success); font-weight:600;">Буфер на SSD: 0.0 ГБ</span>
+              </div>
+              <div class="grid-2">
+                <div id="q-slot-1" class="slot-box"><span class="truncate">Шаг 1: Запись на USB + sync_all()</span><span style="color:var(--text-muted);">Ожидание</span></div>
+                <div id="q-slot-2" class="slot-box"><span class="truncate">Шаг 2: Отправка с USB в облако</span><span style="color:var(--text-muted);">Ожидание</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1; min-height:125px;">
+            <div class="card-head">
+              <span class="card-lbl">Ход выполнения</span>
+              <button class="btn btn-sm" onclick="switchTab('diag')">Открыть диагностику →</button>
+            </div>
+            <div id="q-mini-log" class="mono" style="font-size:11px; color:var(--text-muted); overflow-y:auto; max-height:135px; display:flex; flex-direction:column; gap:4px;">
+              <div>[12:17:00] Очередь готова. Выбрана цепочка USB (BACKUP_USB) → TeraBox (AmneziaWG) + index.zip + README_RESTORE.txt.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: ПРОВОДНИК ОБЛАКА ==================== -->
+        <section id="tab-explorer" class="tab-view hidden">
+          <div class="page-head">
+            <div>
+              <div class="page-title">Проводник облака и USB</div>
+              <div class="page-sub">Поиск файла внутри 200 ГБ по index.zip, выбор папки и безопасное восстановление</div>
+            </div>
+            <select id="exp-provider" style="width:auto; min-width:190px; font-weight:600;" onchange="changeExplorerProvider(this.value)">
+              <option value="TeraBox" selected>TeraBox (820 ГБ • AmneziaWG)</option>
+              <option value="Флешка USB (BACKUP_USB)">💾 Флешка USB (BACKUP_USB)</option>
+              <option value="WebDAV (Mail.ru)">WebDAV (Облако Mail.ru)</option>
+              <option value="Google Диск">Google Диск (Общая папка)</option>
+              <option value="Dropbox">Dropbox (API v2)</option>
+            </select>
+          </div>
+
+          <div class="card" style="padding:10px 12px; gap:8px; border-color:var(--accent);">
+            <div class="row">
+              <div class="flex-row" style="flex:1; min-width:200px;">
+                <input id="idx-search-input" type="text" placeholder="🔍 Поиск файла внутри 200 ГБ (зашифрованный index.zip)..." oninput="searchIndexZip(this.value)">
+              </div>
+              <div class="flex-row flex-wrap">
+                <span style="font-size:10px; color:var(--text-muted);">Быстро:</span>
+                <button class="btn btn-sm" onclick="quickIndexSearch('договор')">договор.pdf</button>
+                <button class="btn btn-sm" onclick="quickIndexSearch('save')">save_slot1.dat</button>
+                <button class="btn btn-sm" onclick="quickIndexSearch('')">Сброс</button>
+              </div>
+            </div>
+            <div id="idx-search-result" class="banner banner-ok" style="display:none;"></div>
+          </div>
+
+          <div class="card" style="padding:9px 11px;">
+            <div class="row">
+              <div id="exp-breadcrumbs" class="flex-row flex-wrap" style="font-size:12px;"></div>
+              <div class="flex-row flex-wrap">
+                <button class="btn btn-sm" onclick="openNewFolderModal()">+ Создать папку</button>
+                <button class="btn btn-primary btn-sm" onclick="selectTargetFolder()">Выбрать папку</button>
+                <button id="btn-tb-recycle" class="btn btn-warn btn-sm" onclick="clearTeraBoxRecycle()">🧹 Корзина (10 дн.)</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="exp-restore-card" class="card" style="display:none; border-color:var(--accent);">
+            <div class="row" style="font-size:12px;">
+              <strong id="exp-restore-txt" class="truncate">Скачивание...</strong>
+              <strong id="exp-restore-pct" style="color:var(--accent);">0%</strong>
+            </div>
+            <div class="prog-track"><div id="exp-restore-bar" class="prog-fill"></div></div>
+          </div>
+
+          <div id="exp-list" class="card" style="padding:0; gap:0; overflow:hidden;"></div>
+        </section>
+
+        <!-- ==================== TAB 4: ДИАГНОСТИКА, АНАЛИЗАТОР И ОБНОВЛЕНИЯ ==================== -->
+        <section id="tab-diag" class="tab-view hidden">
+          <div class="page-head">
+            <div>
+              <div class="page-title">Диагностика, Анализатор узких мест и Обновления</div>
+              <div class="page-sub">Понятный счётчик ошибок • CPU / RAM / Handles / &gt;100 мс • Обновление через GitHub Releases</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openRedactedLogModal()">📋 Лог для ИИ (без секретов)</button>
+          </div>
+
+          <!-- 1. HUMAN-FRIENDLY ERROR COUNTER -->
+          <div id="human-err-card" class="banner banner-warn" style="padding:11px 13px;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <div style="font-size:22px; flex-shrink:0;">🩺</div>
+              <div style="min-width:0;">
+                <div style="font-size:13px; font-weight:700;">Понятный статус проблем: <span id="human-err-num" style="color:var(--danger);">2 ошибки</span> и <span style="color:var(--warn);">2 предупреждения</span></div>
+                <div id="human-err-desc" style="font-size:11px; color:var(--text-main); margin-top:2px;">
+                  1) У TeraBox устарел вход (cookie ndus) — нужно обновить. 2) Один файл был открыт в другой программе (взяли на заметку для INC).
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="fixHumanErrors()">✓ Исправить понятные проблемы</button>
+          </div>
+
+          <!-- 2. BOTTLENECK ANALYZER (CPU / RAM / HANDLES / >100 ms) -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-lbl">⚡ Анализатор узких мест (Bottleneck Analyzer)</span>
+              <span class="badge b-ok">UI-поток: 0 зависаний</span>
+            </div>
+            <div class="grid-4">
+              <div class="storage-card" style="padding:8px 10px; gap:2px;">
+                <span class="card-lbl">CPU процесса</span>
+                <strong style="font-size:17px; color:var(--success);"><span class="js-cpu">1.1</span>%</strong>
+                <span style="font-size:10px; color:var(--text-muted);">Норма (&lt; 10%)</span>
+              </div>
+              <div class="storage-card" style="padding:8px 10px; gap:2px;">
+                <span class="card-lbl">Память (RAM)</span>
+                <strong style="font-size:17px; color:var(--accent);"><span class="js-ram">23.4</span> МБ</strong>
+                <span style="font-size:10px; color:var(--text-muted);">Пик: 31.2 МБ</span>
+              </div>
+              <div class="storage-card" style="padding:8px 10px; gap:2px;">
+                <span class="card-lbl">Handles (Дескрипторы)</span>
+                <strong style="font-size:17px; color:var(--text-main);"><span class="js-handles">142</span></strong>
+                <span style="font-size:10px; color:var(--success);">Утечек нет</span>
+              </div>
+              <div class="storage-card" style="padding:8px 10px; gap:2px;">
+                <span class="card-lbl">Операции &gt;100 мс</span>
+                <strong style="font-size:17px; color:var(--warn);">2</strong>
+                <span style="font-size:10px; color:var(--text-muted);">Макс: 184 мс (сеть)</span>
+              </div>
+            </div>
+            <div class="mono" style="background:var(--bg-input); border:1px solid var(--border); border-radius:7px; padding:7px 9px; font-size:11px; color:var(--text-muted); line-height:1.5;">
+              <span style="color:var(--warn);">[SLOW 184ms]</span> infra::cloud::terabox::precreate (ожидание ответа сервера — в фоне, UI не блокирован)<br>
+              <span style="color:var(--warn);">[SLOW 116ms]</span> infra::usb::sync_all (сброс кэша FAT32 на BACKUP_USB — в фоновом потоке)
+            </div>
+          </div>
+
+          <!-- 3. GITHUB RELEASES AUTO-UPDATER -->
+          <div class="card">
+            <div class="card-head">
+              <div class="flex-row">
+                <div class="js-app-logo" style="width:18px; height:18px;"></div>
+                <span class="card-lbl">Обновление AsrSafe через GitHub Releases (Все платформы)</span>
+              </div>
+              <span id="gh-upd-badge" class="badge b-accent">v1.0.0 установлена</span>
+            </div>
+            <div class="row">
+              <div id="gh-upd-txt" style="font-size:12px; color:var(--text-muted);">
+                Текущая сборка: <strong style="color:var(--text-main);">v1.0.0</strong> (Windows Portable) • Источник: <code>CHANGELOG.md</code> + SHA-256 проверка
+              </div>
+              <div class="flex-row">
+                <button id="btn-gh-check" class="btn btn-sm" onclick="checkGithubUpdate()">🔄 Проверить обновления</button>
+                <button id="btn-gh-install" class="btn btn-primary btn-sm" style="display:none;" onclick="installGithubUpdate()">⬇ Обновить до v1.0.1 (с автобэкапом)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. SELF-TESTS + LIVE LOG FEED -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-lbl">Проверки здоровья (Self-Test) и Живой журнал tracing</span>
+              <span id="st-status-pill" class="badge b-muted">Готов</span>
+            </div>
+            <div class="flex-row flex-wrap">
+              <button class="btn btn-soft btn-sm" onclick="runSelfTest('archiver')">🧪 Тест архиватора (AES-256)</button>
+              <button class="btn btn-soft btn-sm" onclick="runSelfTest('sqlite')">🗄 SQLite integrity_check</button>
+              <button class="btn btn-soft btn-sm" onclick="runSelfTest('network')">🌐 Пинг облаков / AWG</button>
+            </div>
+            <div id="st-output" class="mono" style="display:none; background:var(--bg-input); border:1px solid var(--border); border-radius:7px; padding:8px 10px; font-size:11px; line-height:1.55;"></div>
+
+            <div class="row" style="margin-top:4px;">
+              <div class="flex-row flex-wrap" id="log-filters">
+                <button class="btn btn-primary btn-sm" onclick="setLogFilter('all', this)">Все</button>
+                <button class="btn btn-sm" onclick="setLogFilter('error', this)">Ошибки</button>
+                <button class="btn btn-sm" onclick="setLogFilter('warn', this)">Предупр.</button>
+                <button class="btn btn-sm" onclick="setLogFilter('net', this)">Сеть</button>
+                <button class="btn btn-sm" onclick="setLogFilter('arch', this)">Архиватор</button>
+              </div>
+              <input id="log-search" type="text" placeholder="Поиск по логу..." style="max-width:170px; padding:4px 8px; font-size:11px;" oninput="renderDiagLogs()">
+            </div>
+            <div id="diag-log-list" style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto;"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: СИСТЕМА И ОС ==================== -->
+        <section id="tab-platform" class="tab-view hidden">
+          <div class="page-head">
+            <div>
+              <div id="plat-head-title" class="page-title">Система и ОС (Windows Portable)</div>
+              <div class="page-sub">Строгая изоляция в слое platform: Windows к Windows, Android к Android</div>
+            </div>
+          </div>
+
+          <!-- WINDOWS ONLY -->
+          <div id="sec-windows" class="card">
+            <div class="card-head" style="padding-bottom:6px; border-bottom:1px solid var(--border);">
+              <span class="card-lbl">Только Windows (platform::windows)</span>
+              <span class="badge b-ok">Portable: .\UserData\</span>
+            </div>
+
+            <div class="banner banner-ok">
+              <div>
+                <strong>🔗 Умная переносимость путей:</strong> все внутренние пути относительные (<code>.\UserData\</code>), а папки задач привязаны через якоря (<code>%DOCUMENTS%</code>, серийник USB). При переносе папки AsrSafe в другой каталог или на другой ПК пути не ломаются.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <label class="chk-row"><span>Закрытие по «X» сворачивает в трей</span><input type="checkbox" checked></label>
+              <label class="chk-row"><span>Автопауза в полноэкранных играх</span><input type="checkbox" checked></label>
+              <label class="chk-row"><span>Wake Lock при активной загрузке</span><input type="checkbox" checked></label>
+              <label class="chk-row"><span>Отложенный старт задач (2–3 мин)</span><input type="checkbox" checked></label>
+            </div>
+
+            <div class="row">
+              <div class="chk-row" style="cursor:default; flex:1; min-width:180px;">
+                <span>Лимит отдачи (МБ/с)</span>
+                <input type="number" value="25" style="width:74px; padding:3px 6px;">
+              </div>
+              <select style="width:240px;">
+                <option selected>Автозапуск: Выключен</option>
+                <option>Ярлык в Startup (автопочинка пути)</option>
+                <option>Реестр HKCU\Run (--minimized)</option>
+              </select>
+            </div>
+
+            <div class="storage-card" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+              <div>
+                <div class="flex-row">
+                  <strong>🔐 Мастер-пароль (AES-256-GCM + Argon2id)</strong>
+                  <span class="badge b-ok">Разблокировано</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                  Полная переносимость секретов в UserData\ на любой компьютер без повторного входа
+                </div>
+              </div>
+              <button class="btn btn-sm" onclick="showToast('Памятка паролей экспортирована в UserData\\passwords_memo.txt')">Экспорт памятки</button>
+            </div>
+          </div>
+
+          <!-- ANDROID ONLY -->
+          <div id="sec-android" class="card" style="display:none;">
+            <div class="card-head" style="padding-bottom:6px; border-bottom:1px solid var(--border);">
+              <span class="card-lbl">Только Android (platform::android)</span>
+              <span class="badge b-accent">Мобильный UI</span>
+            </div>
+
+            <div class="row">
+              <div>
+                <div style="font-size:12px; font-weight:600;">Нижняя панель быстрого доступа</div>
+                <div style="font-size:11px; color:var(--text-muted);">Скрывается в настройках, боковая — по свайпу</div>
+              </div>
+              <select style="width:140px;" onchange="setAndroidBottomNav(this.value)">
+                <option value="show" selected>Показывать</option>
+                <option value="hide">Скрыть</option>
+              </select>
+            </div>
+
+            <div class="row">
+              <div>
+                <div style="font-size:12px; font-weight:600;">Позиция статус-бара</div>
+                <div style="font-size:11px; color:var(--text-muted);">Сверху, снизу или скрыт</div>
+              </div>
+              <select style="width:140px;" onchange="setAndroidStatusBar(this.value)">
+                <option value="bottom" selected>Снизу</option>
+                <option value="top">Сверху</option>
+                <option value="hidden">Скрыть</option>
+              </select>
+            </div>
+
+            <label class="chk-row"><span>Только по Wi-Fi (без мобильного трафика)</span><input type="checkbox" checked></label>
+            <label class="chk-row"><span>Только на зарядке</span><input type="checkbox"></label>
+
+            <div class="storage-card" style="gap:6px;">
+              <div style="font-size:12px; font-weight:600;">🛡️ Защита старта Android (пошаговый журнал)</div>
+              <div style="font-size:11px; color:var(--text-muted);">
+                При сбое запуска приложение не закрывается молча, а показывает диалог ошибки с пошаговым логом старта.
+              </div>
+              <button class="btn btn-danger btn-sm" onclick="openAndroidCrashDialog()">🧪 Протестировать диалог сбоя старта</button>
+            </div>
+          </div>
+
+          <!-- SHARED SYNC LOCK SECTION -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-lbl">Синхронизация настроек и БД (Windows ↔ Android)</span>
+              <span id="lock-status-badge" class="badge b-ok">🔓 .asrbox.lock свободен</span>
+            </div>
+            <div class="row" style="font-size:12px;">
+              <span style="color:var(--text-muted);">Ревизия настроек: <strong style="color:var(--text-main);">rev #54</strong> (счётчик версий) • Снимок <code>VACUUM INTO</code></span>
+              <button class="btn btn-sm" onclick="toggleCloudLock()">Проверить .asrbox.lock</button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- WINDOWS BOTTOM STATUS BAR -->
+      <footer id="win-statusbar" class="statusbar">
+        <div class="flex-row truncate">
+          <span class="h-dot ok js-h-dot"></span>
+          <span id="win-sb-txt" class="truncate">AsrSafe • SQLite WAL (rev #54) • .asrbox.lock свободен • AmneziaWG</span>
+        </div>
+        <div class="flex-row" style="flex-shrink:0; gap:8px;">
+          <div class="flex-row" style="gap:4px;">
+            <span style="font-size:10px;">После завершения:</span>
+            <select id="win-post-action" style="width:auto; padding:2px 6px; font-size:11px;">
+              <option value="none">Ничего</option>
+              <option value="sleep" selected>Сон (одноразово)</option>
+              <option value="hibernate">Гибернация</option>
+              <option value="shutdown">Выкл</option>
+            </select>
+          </div>
+          <span style="border-left:1px solid var(--border); padding-left:8px;">CPU <span class="js-cpu">1.1</span>% • <span class="js-ram">23.4</span> МБ • H:<span class="js-handles">142</span></span>
+        </div>
+      </footer>
+
+      <!-- ANDROID STATUS BAR (BOTTOM) -->
+      <div id="mob-status-bottom" class="statusbar" style="display:none;">
+        <div class="flex-row truncate">
+          <span class="h-dot ok js-h-dot"></span>
+          <span class="truncate js-h-label">Облака и USB: норма</span>
+        </div>
+        <span style="flex-shrink:0;">ОЗУ: <span class="js-ram">23.4</span> МБ</span>
+      </div>
+
+      <!-- ANDROID BOTTOM QUICK NAV -->
+      <nav id="mob-bottom-nav" class="mob-bottom-nav">
+        <button class="mob-tab active" data-tab="sync" onclick="switchTab('sync')"><span style="font-size:15px;">☁️</span><span>Задачи</span></button>
+        <button class="mob-tab" data-tab="queue" onclick="switchTab('queue')"><span style="font-size:15px;">⬆️</span><span>Очередь</span></button>
+        <button class="mob-tab" data-tab="explorer" onclick="switchTab('explorer')"><span style="font-size:15px;">📁</span><span>Файлы</span></button>
+        <button class="mob-tab" data-tab="diag" onclick="switchTab('diag')"><span style="font-size:15px;">🩺</span><span>Логи</span></button>
+        <button class="mob-tab" data-tab="platform" onclick="switchTab('platform')"><span style="font-size:15px;">⚙️</span><span>ОС</span></button>
+      </nav>
+
+      <!-- ==================== TOASTS & MODALS ==================== -->
+      <div id="app-toast" class="toast"></div>
+
+      <div id="tray-toast" class="tray-toast">
+        <div class="flex-row" style="margin-bottom:4px;">
+          <div class="js-app-logo" style="width:18px; height:18px;"></div>
+          <strong>AsrSafe свёрнут в системный трей</strong>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">Фоновая синхронизация продолжается. Полный выход — через меню трея.</div>
+        <button class="btn btn-primary" style="width:100%;" onclick="restoreFromTray()">Развернуть окно</button>
+      </div>
+
+      <!-- MODAL: ANDROID STARTUP ERROR DIALOG -->
+      <div id="android-crash-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width:355px; border-color:var(--danger);">
+          <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <strong style="font-size:14px; color:var(--danger);">⚠ Ошибка запуска AsrSafe (Android)</strong>
+            <button class="btn btn-sm" onclick="closeModal('android-crash-modal')">✕</button>
+          </div>
+          <div style="font-size:12px;">
+            Приложение не закрылось молча. Сбой перехвачен на шаге <strong>#3 (Миграция SQLite)</strong>: недостаточно свободного места во внутреннем хранилище.
+          </div>
+          <div class="mono" style="background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:8px; font-size:10.5px; line-height:1.55;">
+            <span style="color:var(--success);">[OK] 1. Инициализация каталогов Android (12 мс)</span><br>
+            <span style="color:var(--success);">[OK] 2. Открытие asrsafe.db в режиме WAL (19 мс)</span><br>
+            <span style="color:var(--danger);">[FAIL] 3. Миграция схемы v4 → v5: ENOSPC (Disk full)</span><br>
+            <span style="color:var(--text-muted);">[SKIP] 4. Загрузка секретов Keystore</span><br>
+            <span style="color:var(--text-muted);">[SKIP] 5. Запуск основного экрана Slint</span>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm" onclick="showToast('Пошаговый лог старта скопирован в буфер обмена')">📋 Копировать лог</button>
+            <button class="btn btn-primary btn-sm" onclick="closeModal('android-crash-modal'); showToast('Запущена повторная инициализация')">↻ Повторить старт</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: NETWORK ROUTE / AMNEZIAWG -->
+      <div id="net-modal" class="modal-overlay">
+        <div class="modal-box">
+          <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <div>
+              <strong id="nm-title" style="font-size:14px;">Сеть / AmneziaWG — TeraBox</strong>
+              <div style="font-size:11px; color:var(--text-muted);">Изолированный маршрут только для трафика этого облака</div>
+            </div>
+            <button class="btn btn-sm" onclick="closeModal('net-modal')">✕</button>
+          </div>
+          <div>
+            <label class="fld-lbl">Способ подключения облака</label>
+            <select id="nm-route-select" onchange="toggleNetModalFields()">
+              <option value="direct">Напрямую (Direct)</option>
+              <option value="proxy">Прокси (HTTP / SOCKS5)</option>
+              <option value="awg" selected>AmneziaWG (Userspace .conf — без прав администратора)</option>
+            </select>
+          </div>
+          <div id="nm-awg-box" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="banner banner-ok"><span><strong>🛡️ Userspace-туннель:</strong> не создаёт системный адаптер, не требует прав администратора.</span></div>
+            <div class="grid-3">
+              <div><label class="fld-lbl">Jc</label><input type="text" value="4" class="mono"></div>
+              <div><label class="fld-lbl">Jmin</label><input type="text" value="40" class="mono"></div>
+              <div><label class="fld-lbl">Jmax</label><input type="text" value="70" class="mono"></div>
+              <div><label class="fld-lbl">S1</label><input type="text" value="86" class="mono"></div>
+              <div><label class="fld-lbl">S2</label><input type="text" value="112" class="mono"></div>
+              <div><label class="fld-lbl">MTU</label><input type="text" value="1280" class="mono"></div>
+            </div>
+          </div>
+          <div id="nm-proxy-box" style="display:none; flex-direction:column; gap:8px;">
+            <div class="grid-2">
+              <div><label class="fld-lbl">Протокол</label><select><option selected>SOCKS5</option><option>HTTP / HTTPS</option></select></div>
+              <div><label class="fld-lbl">Адрес : Порт</label><input type="text" value="127.0.0.1:10808" class="mono"></div>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-end; padding-top:6px; border-top:1px solid var(--border);">
+            <button class="btn" onclick="closeModal('net-modal')">Отмена</button>
+            <button class="btn btn-primary" onclick="saveNetworkModal()">Сохранить маршрут</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: TASK SETTINGS -->
+      <div id="task-modal" class="modal-overlay">
+        <div class="modal-box">
+          <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <div>
+              <strong style="font-size:14px;">Настройки задачи бэкапа</strong>
+              <div id="tm-path" style="font-size:11px; color:var(--text-muted);">D:\GAMES\SuperMeatBoy (200.0 ГБ)</div>
+            </div>
+            <button class="btn btn-sm" onclick="closeModal('task-modal')">✕</button>
+          </div>
+          <div>
+            <label class="fld-lbl">Режим упаковки и шифрования</label>
+            <select id="tm-pack">
+              <option value="direct">Как есть</option>
+              <option value="single">Один архив AES-256</option>
+              <option value="batch" selected>Независимые пакеты ZIP64 + AES-256 (WinRAR)</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div><label class="fld-lbl">Размер пакета (МБ, ≤3800)</label><input id="tm-size" type="number" value="3800"></div>
+            <div><label class="fld-lbl">Стратегия</label><select id="tm-strat"><option value="INC" selected>Инкрементально (FULL + INC)</option><option value="FULL">Полный снимок</option></select></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="fld-lbl">Пароль AES-256</label><input id="tm-p1" type="password" value="VaultKey2026" oninput="validateTaskPass()"></div>
+            <div>
+              <label class="fld-lbl" style="display:flex; justify-content:space-between;"><span>Повтор пароля</span><span id="tm-p-status" style="color:var(--success); font-weight:700;">✓ ОК</span></label>
+              <input id="tm-p2" type="password" value="VaultKey2026" oninput="validateTaskPass()">
+            </div>
+          </div>
+          <div class="storage-card" style="gap:6px;">
+            <label class="flex-row" style="cursor:pointer; justify-content:space-between;">
+              <span style="font-size:12px; font-weight:600;">💾 Цепочка: Флешка USB → Облако</span>
+              <input id="tm-usb-chain" type="checkbox" checked style="width:16px; height:16px; accent-color:var(--accent);" onchange="toggleUsbRuleBox()">
+            </label>
+            <div id="tm-usb-rule-box">
+              <select id="tm-usb-rule">
+                <option value="wait" selected>Если флешки нет: Ждать подключения USB</option>
+                <option value="cloud">Если флешки нет: Сразу грузить в облако</option>
+              </select>
+            </div>
+          </div>
+          <label class="chk-row"><span>🛡️ Пауза ротации при изменении &gt;50% файлов</span><input type="checkbox" checked></label>
+          <div id="tm-dryrun" class="banner banner-ok" style="display:none;">
+            <div><strong>🔍 Dry-Run:</strong> 4 820 файлов (200.0 ГБ) → <strong>53 пакета</strong> по ~3.8 ГБ. USB: 238 ГБ (OK) • TeraBox: 820 ГБ (OK).</div>
+          </div>
+          <div class="row" style="padding-top:6px; border-top:1px solid var(--border);">
+            <button class="btn" onclick="document.getElementById('tm-dryrun').style.display='flex'">🔍 Оценить</button>
+            <div class="flex-row">
+              <button class="btn" onclick="closeModal('task-modal')">Отмена</button>
+              <button class="btn btn-primary" onclick="saveTaskModal()">Сохранить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: REDACTED LOG FOR AI -->
+      <div id="redact-modal" class="modal-overlay">
+        <div class="modal-box">
+          <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <div>
+              <strong style="font-size:14px;">📋 Безопасный лог для ИИ (без секретов)</strong>
+              <div style="font-size:11px; color:var(--success);">Скрыты: ndus, токены, AES-пароль, AmneziaWG PrivateKey</div>
+            </div>
+            <button class="btn btn-sm" onclick="closeModal('redact-modal')">✕</button>
+          </div>
+          <textarea id="redact-text" rows="10" readonly class="mono" style="font-size:11px; line-height:1.5; resize:none;"></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button class="btn" onclick="closeModal('redact-modal')">Закрыть</button>
+            <button class="btn btn-primary" onclick="copyRedactedLog()">Скопировать</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: NEW FOLDER -->
+      <div id="newdir-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width:320px;">
+          <strong style="font-size:14px;">Создать папку</strong>
+          <input id="newdir-input" type="text" placeholder="Название папки...">
+          <div class="row" style="justify-content:flex-end;">
+            <button class="btn" onclick="closeModal('newdir-modal')">Отмена</button>
+            <button class="btn btn-primary" onclick="confirmNewFolder()">Создать</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: SAFE RESTORE -->
+      <div id="restore-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width:420px;">
+          <div class="row" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <div>
+              <strong style="font-size:14px;">📥 Безопасное восстановление</strong>
+              <div id="rm-target-file" style="font-size:11px; color:var(--text-muted);">Batch_014.zip</div>
+            </div>
+            <button class="btn btn-sm" onclick="closeModal('restore-modal')">✕</button>
+          </div>
+          <div>
+            <label class="fld-lbl">Куда восстановить</label>
+            <select id="rm-dest-mode" onchange="toggleRestoreWarn()">
+              <option value="new" selected>В новую папку (SuperMeatBoy_Restored_2026-12-18)</option>
+              <option value="overwrite">Перезаписать поверх оригинала</option>
+            </select>
+          </div>
+          <div id="rm-overwrite-warn" class="banner banner-err" style="display:none;">
+            <span><strong>⚠ Внимание:</strong> Текущие файлы на диске будут перезаписаны!</span>
+          </div>
+          <label class="chk-row"><span>Учитывать удаления из INC</span><input type="checkbox" checked></label>
+          <div class="row" style="justify-content:flex-end; padding-top:6px; border-top:1px solid var(--border);">
+            <button class="btn" onclick="closeModal('restore-modal')">Отмена</button>
+            <button class="btn btn-primary" onclick="confirmSafeRestore()">Начать</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: SLEEP COUNTDOWN -->
+      <div id="sleep-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width:350px; text-align:center;">
+          <div style="font-size:26px;">🌙</div>
+          <strong style="font-size:15px;">Загрузка 200 ГБ завершена</strong>
+          <div id="sleep-msg" style="font-size:12px; color:var(--text-muted);">
+            Компьютер уснёт через <strong id="sleep-sec" style="color:var(--accent); font-size:15px;">60</strong> сек.
+          </div>
+          <button class="btn btn-danger" style="width:100%;" onclick="cancelSleep()">Отменить уход в сон</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  // ==================== BRAND SVG: ЗАМОК-БЛОК ====================
+  const LOCK_BLOCK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" style="width:100%;height:100%;display:block;">
+    <defs>
+      <linearGradient id="asrsafe-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0d9488"/>
+        <stop offset="100%" stop-color="#1d4ed8"/>
+      </linearGradient>
+    </defs>
+    <rect width="128" height="128" rx="30" fill="url(#asrsafe-grad)"/>
+    <rect x="2" y="2" width="124" height="124" rx="28" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+    <path d="M46 56 V44 C46 34 54 27 64 27 C74 27 82 34 82 44 V56" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+    <rect x="34" y="54" width="60" height="46" rx="14" fill="#ffffff"/>
+    <circle cx="64" cy="77" r="7" fill="#0f172a"/>
+  </svg>`;
+
+  document.querySelectorAll('.js-app-logo').forEach(el => { el.innerHTML = LOCK_BLOCK_SVG; });
+
+  // ==================== STATE ====================
+  let currentPlatform = 'win-full';
+  let usbConnected = true;
+  let gdSharedMode = true;
+  let activeNetProvider = 'terabox';
+  let activeTaskId = 1;
+  let queueMode = 'usb-chain';
+
+  const providerRoutes = { terabox: 'awg', webdav: 'direct', gdrive: 'proxy', dropbox: 'direct' };
+
+  const TOTAL_BATCHES = 53;
+  let qTimer = null, qRunning = false, qPaused = false, qDone = 0, qCurrent = 1, sleepTimer = null;
+
+  let expProvider = 'TeraBox';
+  let expPath = ['asrsafe-backups', 'SuperMeatBoy'];
+  const expData = {
+    '': [
+      { type: 'dir', name: 'asrsafe-backups', meta: 'Папка бэкапов' },
+      { type: 'dir', name: 'Work_Projects', meta: 'Папка бэкапов' }
+    ],
+    'asrsafe-backups': [
+      { type: 'dir', name: 'SuperMeatBoy', meta: '53 пакета • 200.0 ГБ' }
+    ],
+    'asrsafe-backups/SuperMeatBoy': [
+      { type: 'file', name: 'index.zip', meta: '2.1 МБ • Зашифрованный индекс поиска внутри 200 ГБ' },
+      { type: 'file', name: 'README_RESTORE.txt', meta: '1.4 КБ • Авто-памятка распаковки через WinRAR' },
+      { type: 'file', name: 'Batch_001.zip', meta: '3.8 ГБ • ZIP64 AES-256' },
+      { type: 'file', name: 'Batch_014.zip', meta: '3.8 ГБ • Содержит договор.pdf, save_slot1.dat' },
+      { type: 'file', name: 'Batch_053.zip', meta: '2.4 ГБ • ZIP64 AES-256' },
+      { type: 'file', name: 'INC_01.zip', meta: '310 МБ • Инкремент' },
+      { type: 'file', name: 'manifest.txt', meta: '18 КБ • SHA-256' }
+    ],
+    'Work_Projects': [
+      { type: 'file', name: 'Work_Batch_001.zip', meta: '2.0 ГБ • AES-256' }
+    ]
+  };
+  let restoreTimer = null;
+  let pendingRestoreFile = 'Batch_014.zip';
+
+  let logFilter = 'all';
+  const diagLogs = [
+    { id: 1, level: 'error', cat: 'net', ts: '12:14:12', msg: 'TeraBox: истекла сессия cookie ndus (пауза)', module: 'infra::cloud::terabox', http: 'errno: -6', path: '/api/precreate', detail: 'Cookie ndus=*** отклонена сервером.' },
+    { id: 2, level: 'warn', cat: 'arch', ts: '12:12:05', msg: 'Файл занят другой программой — пропущен до INC', module: 'infra::archiver::scanner', http: 'OS Error 32', path: 'D:\\GAMES\\SuperMeatBoy\\save.tmp', detail: '3 попытки чтения, пропущен без остановки.' },
+    { id: 3, level: 'info', cat: 'net', ts: '12:11:44', msg: 'AmneziaWG (Userspace) туннель поднят за 64 мс', module: 'infra::net::amneziawg', http: 'UDP OK', path: '185.214.xx.xx:44321', detail: 'Без прав администратора. PrivateKey=***.' },
+    { id: 4, level: 'error', cat: 'net', ts: '12:08:30', msg: 'TeraBox: rate-limit на чанке #412 — пауза 180 сек', module: 'infra::cloud::terabox', http: 'errno: 9013', path: '/rest/2.0/pcs/superfile2', detail: 'uploadid сохранён в SQLite.' },
+    { id: 5, level: 'warn', cat: 'arch', ts: '12:05:10', msg: 'Очищена 1 сиротская копия в .tmp_chunks', module: 'infra::archiver::cleanup', http: 'FS OK', path: 'UserData\\.tmp_chunks\\Batch_018.part', detail: 'Освобождено 1.9 ГБ на SSD.' }
+  ];
+
+  // ==================== PLATFORM & THEME ====================
+  function setPlatform(mode) {
+    currentPlatform = mode;
+    document.getElementById('app-frame').className = 'app-frame ' + mode;
+    ['win-full', 'win-compact', 'android'].forEach(p => document.getElementById('sim-' + p).classList.toggle('active', p === mode));
+
+    const isAndroid = mode === 'android';
+    document.getElementById('sim-win-menu-grp').style.display = isAndroid ? 'none' : 'flex';
+    document.getElementById('win-titlebar').style.display = isAndroid ? 'none' : 'flex';
+    document.getElementById('win-sidebar').style.display = isAndroid ? 'none' : 'flex';
+    document.getElementById('win-statusbar').style.display = isAndroid ? 'none' : 'flex';
+
+    document.getElementById('mob-notch').style.display = isAndroid ? 'flex' : 'none';
+    document.getElementById('mob-header').style.display = isAndroid ? 'flex' : 'none';
+    document.getElementById('mob-bottom-nav').style.display = isAndroid ? 'flex' : 'none';
+    document.getElementById('mob-status-bottom').style.display = isAndroid ? 'flex' : 'none';
+    document.getElementById('mob-status-top').style.display = 'none';
+
+    document.getElementById('sec-windows').style.display = isAndroid ? 'none' : 'flex';
+    document.getElementById('sec-android').style.display = isAndroid ? 'flex' : 'none';
+    document.getElementById('plat-head-title').textContent = isAndroid ? 'Система и ОС (Android)' : 'Система и ОС (Windows Portable)';
+  }
+
+  function toggleCompact() { setPlatform(currentPlatform === 'win-full' ? 'win-compact' : 'win-full'); }
+
+  function setSidebarMode(mode) {
+    const sb = document.getElementById('win-sidebar');
+    sb.classList.remove('icons-only', 'hidden');
+    if (mode === 'icons') sb.classList.add('icons-only');
+    if (mode === 'hidden') sb.classList.add('hidden');
+    ['full', 'icons', 'hidden'].forEach(m => document.getElementById('sb-' + m).classList.toggle('active', m === mode));
+  }
+
+  function toggleTheme() {
+    const html = document.documentElement;
+    const dark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', dark ? 'light' : 'dark');
+    document.getElementById('theme-ico').textContent = dark ? '🌙' : '☀️';
+  }
+
+  function setAccent(hex, hover, txt, btn) {
+    document.documentElement.style.setProperty('--accent', hex);
+    document.documentElement.style.setProperty('--accent-hover', hover);
+    document.documentElement.style.setProperty('--accent-text', txt);
+    document.documentElement.style.setProperty('--accent-soft', hex + '26');
+    document.querySelectorAll('.sim-dot-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+
+  function setCloudHealth(state) {
+    ['ok', 'sync', 'err'].forEach(s => document.getElementById('hlth-' + s).classList.toggle('active', s === state));
+    const map = {
+      ok: { cls: 'ok', lbl: 'Облака и USB: норма', short: 'Норма', sub: 'AmneziaWG активен' },
+      sync: { cls: 'sync', lbl: 'Идёт загрузка...', short: 'Загрузка', sub: 'Цепочка USB → Облако' },
+      err: { cls: 'err', lbl: 'Ошибка ndus (-6)', short: 'Ошибка', sub: 'Обновите сессию TeraBox' }
+    };
+    const c = map[state];
+    document.querySelectorAll('.js-h-dot').forEach(d => d.className = 'h-dot ' + c.cls + ' js-h-dot');
+    document.querySelectorAll('.js-h-label').forEach(e => e.textContent = c.lbl);
+    document.querySelectorAll('.js-h-short').forEach(e => e.textContent = c.short);
+    document.querySelectorAll('.js-h-sub').forEach(e => e.textContent = c.sub);
+    document.getElementById('ndus-banner').style.display = state === 'err' ? 'flex' : 'none';
+    const tbPill = document.getElementById('tb-pill');
+    tbPill.textContent = state === 'err' ? 'Ошибка ndus' : (state === 'sync' ? 'Загрузка' : 'Активен');
+    tbPill.className = 'badge ' + (state === 'err' ? 'b-err' : (state === 'sync' ? 'b-warn' : 'b-ok'));
+  }
+
+  // ==================== NAVIGATION ====================
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+    document.getElementById('tab-' + tab).classList.remove('hidden');
+    document.querySelectorAll('.nav-item, .mob-tab').forEach(el => el.classList.toggle('active', el.getAttribute('data-tab') === tab));
+  }
+  function toggleDrawer(open) {
+    document.getElementById('mob-drawer').classList.toggle('open', open);
+    document.getElementById('drawer-backdrop').classList.toggle('open', open);
+  }
+  function setAndroidBottomNav(val) { document.getElementById('mob-bottom-nav').style.display = val === 'show' ? 'flex' : 'none'; }
+  function setAndroidStatusBar(pos) {
+    document.getElementById('mob-status-top').style.display = pos === 'top' ? 'flex' : 'none';
+    document.getElementById('mob-status-bottom').style.display = pos === 'bottom' ? 'flex' : 'none';
+  }
+
+  // ==================== TOASTS & MODALS ====================
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('app-toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.style.display = 'none', 3200);
+  }
+  function minimizeToTray() { document.getElementById('tray-toast').style.display = 'block'; }
+  function restoreFromTray() { document.getElementById('tray-toast').style.display = 'none'; }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function openAndroidCrashDialog() { document.getElementById('android-crash-modal').classList.add('open'); }
+
+  // ==================== DIAGNOSTICS: HUMAN ERROR COUNTER & GITHUB UPDATER ====================
+  function fixHumanErrors() {
+    const card = document.getElementById('human-err-card');
+    card.className = 'banner banner-ok';
+    card.innerHTML = `<div style="display:flex; align-items:center; gap:10px;">
+      <div style="font-size:20px;">✅</div>
+      <div><strong>Понятный статус проблем: 0 ошибок</strong><div style="font-size:11px; margin-top:2px;">Все облака и флешка работают стабильно. Вмешательство не требуется.</div></div>
+    </div>`;
+    document.getElementById('sb-err-badge').style.display = 'none';
+    setCloudHealth('ok');
+    showToast('Сессия TeraBox обновлена, счётчик ошибок сброшен в 0');
+  }
+
+  function checkGithubUpdate() {
+    const btn = document.getElementById('btn-gh-check');
+    btn.textContent = '⏳ Проверка GitHub...';
+    setTimeout(() => {
+      btn.style.display = 'none';
+      document.getElementById('btn-gh-install').style.display = 'inline-flex';
+      document.getElementById('gh-upd-badge').textContent = 'Доступна v1.0.1';
+      document.getElementById('gh-upd-badge').className = 'badge b-ok';
+      document.getElementById('gh-upd-txt').innerHTML =
+        `Найдена новая версия <strong style="color:var(--success);">v1.0.1</strong> (SHA-256 проверен) — ускорен ZIP64 и улучшен AmneziaWG.`;
+    }, 650);
+  }
+
+  function installGithubUpdate() {
+    const btn = document.getElementById('btn-gh-install');
+    btn.disabled = true;
+    btn.textContent = '⏳ Бэкап UserData\\ → Загрузка...';
+    setTimeout(() => {
+      btn.style.display = 'none';
+      document.getElementById('gh-upd-badge').textContent = 'v1.0.1 готова';
+      document.getElementById('gh-upd-txt').innerHTML =
+        `<strong style="color:var(--success);">✓ Обновление v1.0.1 скачано!</strong> Автобэкап <code>UserData\\</code> создан. Готово к перезапуску.`;
+      showToast('Обновление v1.0.1 проверено по SHA-256 и готово к установке');
+    }, 900);
+  }
+
+  // ==================== USB, GDRIVE & NETWORK ====================
+  function toggleUsbConnected() {
+    usbConnected = !usbConnected;
+    document.getElementById('usb-storage-card').classList.toggle('connected', usbConnected);
+    const badge = document.getElementById('usb-status-badge');
+    badge.textContent = usbConnected ? 'Подключена' : 'Отключена';
+    badge.className = 'badge ' + (usbConnected ? 'b-ok' : 'b-warn');
+    document.getElementById('usb-space-txt').textContent = usbConnected ? 'Свободно: 238 / 256 ГБ' : 'Ожидает подключения USB...';
+    document.getElementById('usb-toggle-btn').textContent = usbConnected ? '⏏ Извлечь' : '🔌 Подключить';
+    showToast(usbConnected ? 'Флешка BACKUP_USB подключена' : 'Флешка BACKUP_USB извлечена');
+  }
+
+  function toggleGDriveMode() {
+    gdSharedMode = !gdSharedMode;
+    document.getElementById('gd-mode-badge').textContent = gdSharedMode ? 'Общая папка' : 'OAuth 2.0';
+    document.getElementById('gd-sub-txt').textContent = gdSharedMode ? 'ID: 1X9kLm_Drop • Без входа на ПК' : '12.4 / 15 ГБ • Аккаунт Google';
+  }
+
+  function openNetworkModal(provider) {
+    activeNetProvider = provider;
+    const names = { terabox: 'TeraBox', webdav: 'Облако Mail.ru', gdrive: 'Google Диск', dropbox: 'Dropbox' };
+    document.getElementById('nm-title').textContent = 'Сеть / AmneziaWG — ' + names[provider];
+    document.getElementById('nm-route-select').value = providerRoutes[provider];
+    toggleNetModalFields();
+    document.getElementById('net-modal').classList.add('open');
+  }
+  function toggleNetModalFields() {
+    const v = document.getElementById('nm-route-select').value;
+    document.getElementById('nm-awg-box').style.display = v === 'awg' ? 'flex' : 'none';
+    document.getElementById('nm-proxy-box').style.display = v === 'proxy' ? 'flex' : 'none';
+  }
+  function saveNetworkModal() {
+    const v = document.getElementById('nm-route-select').value;
+    providerRoutes[activeNetProvider] = v;
+    const btn = document.getElementById('route-btn-' + activeNetProvider);
+    btn.className = 'route-chip ' + v;
+    btn.textContent = v === 'awg' ? '🛡️ AmneziaWG (Userspace)' : (v === 'proxy' ? '🔀 Прокси (SOCKS5)' : '🌐 Напрямую (Direct)');
+    closeModal('net-modal');
+    showToast('Сетевой маршрут обновлён');
+  }
+  function openCloudInfo() { setCloudHealth('ok'); showToast('Сессия TeraBox обновлена'); }
+
+  // ==================== TASK MODAL ====================
+  function openTaskModal(id) {
+    activeTaskId = id;
+    document.getElementById('tm-path').textContent = id === 1 ? 'D:\\GAMES\\SuperMeatBoy (200.0 ГБ)' : '%DOCUMENTS%\\Work_Projects (4.2 ГБ)';
+    document.getElementById('tm-size').value = id === 1 ? 3800 : 2000;
+    document.getElementById('tm-usb-chain').checked = (id === 1);
+    toggleUsbRuleBox();
+    document.getElementById('tm-dryrun').style.display = 'none';
+    document.getElementById('task-modal').classList.add('open');
+  }
+  function toggleUsbRuleBox() { document.getElementById('tm-usb-rule-box').style.display = document.getElementById('tm-usb-chain').checked ? 'block' : 'none'; }
+  function validateTaskPass() {
+    const ok = document.getElementById('tm-p1').value && document.getElementById('tm-p1').value === document.getElementById('tm-p2').value;
+    const el = document.getElementById('tm-p-status');
+    el.textContent = ok ? '✓ ОК' : '✕ Не совпадают';
+    el.style.color = ok ? 'var(--success)' : 'var(--danger)';
+  }
+  function saveTaskModal() {
+    if (document.getElementById('tm-pack').value !== 'direct' && document.getElementById('tm-p1').value !== document.getElementById('tm-p2').value) {
+      showToast('Ошибка: пароли AES-256 не совпадают!'); return;
+    }
+    closeModal('task-modal');
+    showToast('Настройки задачи сохранены (rev #55)');
+  }
+  function runFromFolderCard() { switchTab('queue'); startQueue(); }
+
+  // ==================== QUEUE SIMULATION ====================
+  function setQueueMode(mode) {
+    queueMode = mode;
+    document.getElementById('qmode-usb').className = mode === 'usb-chain' ? 'btn btn-primary btn-sm' : 'btn btn-sm';
+    document.getElementById('qmode-ssd').className = mode === 'ssd-buffer' ? 'btn btn-primary btn-sm' : 'btn btn-sm';
+    document.getElementById('q-pipe-title').textContent = mode === 'usb-chain'
+      ? 'Цепочка: Шаг 1 (Флешка BACKUP_USB • sync_all) → Шаг 2 (TeraBox через AmneziaWG)'
+      : 'Скользящий буфер UserData\\.tmp_chunks (макс. 2 тома)';
+    document.getElementById('q-ssd-usage').textContent = mode === 'usb-chain' ? 'Буфер на SSD: 0.0 ГБ' : 'Буфер на SSD: 0.0 / 7.6 ГБ';
+  }
+  function appendMiniLog(txt, color) {
+    const box = document.getElementById('q-mini-log');
+    const div = document.createElement('div');
+    if (color) div.style.color = color;
+    div.textContent = `[${new Date().toTimeString().slice(0, 8)}] ${txt}`;
+    box.prepend(div);
+  }
+  function startQueue() {
+    if (queueMode === 'usb-chain' && !usbConnected) { showToast('Флешка BACKUP_USB не подключена!'); return; }
+    if (qTimer) clearInterval(qTimer);
+    if (!(qDone > 0 && qDone < TOTAL_BATCHES)) { qDone = 0; qCurrent = 1; }
+    qRunning = true; qPaused = false;
+    document.getElementById('q-outage-banner').style.display = 'none';
+    document.getElementById('q-wakelock-badge').style.display = 'inline-flex';
+    document.getElementById('sb-q-badge').style.display = 'inline-block';
+    document.getElementById('btn-q-pause').disabled = false;
+    document.getElementById('btn-q-outage').disabled = false;
+    document.getElementById('btn-q-cancel').disabled = false;
+    document.getElementById('btn-q-start').textContent = '▶ Выполняется...';
+    setCloudHealth('sync');
+    queueTick();
+    qTimer = setInterval(queueTick, 220);
+  }
+  function queueTick() {
+    if (qPaused) return;
+    if (qCurrent > TOTAL_BATCHES) { finishQueue(); return; }
+    const name = `Batch_${String(qCurrent).padStart(3, '0')}.zip`;
+    const next = qCurrent < TOTAL_BATCHES ? `Batch_${String(qCurrent + 1).padStart(3, '0')}.zip` : null;
+    document.getElementById('q-batch-name').textContent = name;
+    document.getElementById('q-speed').textContent = `${(25 + Math.random() * 5).toFixed(1)} МБ/с`;
+    document.getElementById('q-eta').textContent = `~${Math.max(1, Math.round((TOTAL_BATCHES - qCurrent) * 1.8))} мин`;
+    document.getElementById('q-done').textContent = `${qDone} / ${TOTAL_BATCHES}`;
+    const pct = Math.round((qDone / TOTAL_BATCHES) * 100);
+    document.getElementById('q-pct').textContent = pct + '%';
+    document.getElementById('q-bar').style.width = pct + '%';
+
+    const s1 = document.getElementById('q-slot-1'), s2 = document.getElementById('q-slot-2');
+    if (queueMode === 'usb-chain') {
+      document.getElementById('q-stage-txt').textContent = `Шаг 1: USB ${name} + sync_all() → Шаг 2: TeraBox (AmneziaWG)`;
+      s1.className = 'slot-box usb-active'; s1.innerHTML = `<span class="truncate"><strong>USB:</strong> ${next || name}</span><span style="color:var(--success);">sync_all() ✓</span>`;
+      s2.className = 'slot-box active'; s2.innerHTML = `<span class="truncate"><strong>TeraBox:</strong> ${name}</span><span style="color:var(--accent);">4МБ чанки</span>`;
+    } else {
+      document.getElementById('q-stage-txt').textContent = `Буфер SSD (2 тома): отправка ${name} → удаление`;
+      s1.className = 'slot-box active'; s1.innerHTML = `<span class="truncate"><strong>Слот 1:</strong> ${name}</span><span style="color:var(--accent);">Загрузка</span>`;
+      s2.className = next ? 'slot-box active' : 'slot-box';
+      s2.innerHTML = next ? `<span class="truncate"><strong>Слот 2:</strong> ${next}</span><span style="color:var(--warn);">Ждёт</span>` : `<span>Слот 2</span><span>Пусто</span>`;
+    }
+    if (qCurrent === 1) appendMiniLog('Созданы index.zip и README_RESTORE.txt.', 'var(--accent)');
+    qDone = qCurrent; qCurrent++;
+  }
+  function simulateOutage() {
+    if (!qRunning) return;
+    clearInterval(qTimer); qRunning = false;
+    const nextName = `Batch_${String(qCurrent).padStart(3, '0')}.zip`;
+    document.getElementById('q-wakelock-badge').style.display = 'none';
+    document.getElementById('btn-q-pause').disabled = true;
+    document.getElementById('btn-q-outage').disabled = true;
+    document.getElementById('btn-q-start').textContent = `▶ Продолжить с ${nextName}`;
+    document.getElementById('q-outage-text').innerHTML = `<strong>⚡ Обрыв света!</strong> Пакеты 1–${qDone} целы. Докачка с <code>${nextName}</code>.`;
+    document.getElementById('q-outage-banner').style.display = 'flex';
+    setCloudHealth('ok');
+  }
+  function simulateAnomaly50() { document.getElementById('q-anomaly-banner').style.display = 'flex'; }
+  function togglePauseQueue() { qPaused = !qPaused; document.getElementById('btn-q-pause').textContent = qPaused ? '▶ Продолжить' : '⏸ Пауза'; }
+  function cancelQueue() {
+    clearInterval(qTimer); qRunning = false; qDone = 0; qCurrent = 1;
+    document.getElementById('q-wakelock-badge').style.display = 'none';
+    document.getElementById('sb-q-badge').style.display = 'none';
+    document.getElementById('btn-q-pause').disabled = true;
+    document.getElementById('btn-q-outage').disabled = true;
+    document.getElementById('btn-q-cancel').disabled = true;
+    document.getElementById('btn-q-start').textContent = '▶ Запустить 200 ГБ';
+    document.getElementById('q-bar').style.width = '0%'; document.getElementById('q-pct').textContent = '0%';
+    setCloudHealth('ok');
+  }
+  function finishQueue() {
+    clearInterval(qTimer); qRunning = false; qDone = TOTAL_BATCHES;
+    document.getElementById('q-wakelock-badge').style.display = 'none';
+    document.getElementById('sb-q-badge').style.display = 'none';
+    document.getElementById('btn-q-pause').disabled = true;
+    document.getElementById('btn-q-outage').disabled = true;
+    document.getElementById('btn-q-cancel').disabled = true;
+    document.getElementById('btn-q-start').textContent = '▶ Запустить 200 ГБ';
+    document.getElementById('q-done').textContent = `${TOTAL_BATCHES} / ${TOTAL_BATCHES}`;
+    document.getElementById('q-pct').textContent = '100%'; document.getElementById('q-bar').style.width = '100%';
+    setCloudHealth('ok');
+    appendMiniLog('✓ Бэкап 200 ГБ завершён! Wake Lock снят.', 'var(--success)');
+    if (currentPlatform !== 'android') {
+      const sel = document.getElementById('win-post-action');
+      if (sel.value !== 'none') { const act = sel.value; sel.value = 'none'; startSleepCountdown(act); }
+    }
+    qDone = 0; qCurrent = 1;
+  }
+  function startSleepCountdown(act) {
+    let s = 60;
+    document.getElementById('sleep-sec').textContent = s;
+    document.getElementById('sleep-modal').classList.add('open');
+    clearInterval(sleepTimer);
+    sleepTimer = setInterval(() => {
+      s--; const el = document.getElementById('sleep-sec'); if (el) el.textContent = s;
+      if (s <= 0) { clearInterval(sleepTimer); closeModal('sleep-modal'); showToast('Выполнена команда питания Windows'); }
+    }, 1000);
+  }
+  function cancelSleep() { clearInterval(sleepTimer); closeModal('sleep-modal'); showToast('Уход в сон отменён'); }
+
+  // ==================== EXPLORER ====================
+  function changeExplorerProvider(val) {
+    expProvider = val;
+    document.getElementById('btn-tb-recycle').style.display = val === 'TeraBox' ? 'inline-flex' : 'none';
+    renderExplorer();
+  }
+  function renderExplorer() {
+    let html = `<button class="btn btn-sm" onclick="expPath=[]; renderExplorer()">${expProvider}: /</button>`;
+    expPath.forEach((seg, i) => { html += `<span style="color:var(--text-muted);">/</span><button class="btn btn-sm" onclick="expPath=expPath.slice(0,${i+1}); renderExplorer()">${seg}</button>`; });
+    document.getElementById('exp-breadcrumbs').innerHTML = html;
+    const items = expData[expPath.join('/')] || [];
+    document.getElementById('exp-list').innerHTML = items.length ? items.map(it => it.type === 'dir'
+      ? `<div class="exp-item dir" onclick="expPath.push('${it.name}'); renderExplorer()"><div class="flex-row truncate"><span>📁</span><div><strong>${it.name}</strong><div style="font-size:11px; color:var(--text-muted);">${it.meta}</div></div></div><span>→</span></div>`
+      : `<div class="exp-item" data-file="${it.name}"><div class="flex-row truncate" style="flex:1;"><span>${it.name==='index.zip'?'🔍':(it.name.endsWith('.txt')?'📄':'📦')}</span><div class="truncate"><strong class="truncate">${it.name}</strong><div style="font-size:11px; color:var(--text-muted);" class="truncate">${it.meta}</div></div></div><button class="btn btn-primary btn-sm" onclick="openSafeRestoreModal('${it.name}')">📥 Восстановить</button></div>`
+    ).join('') : `<div style="padding:16px; text-align:center; color:var(--text-muted);">Папка пуста</div>`;
+  }
+  function quickIndexSearch(t) { document.getElementById('idx-search-input').value = t; searchIndexZip(t); }
+  function searchIndexZip(val) {
+    const q = (val || '').trim().toLowerCase();
+    const res = document.getElementById('idx-search-result');
+    document.querySelectorAll('#exp-list .exp-item').forEach(el => { el.style.background = ''; el.style.borderLeft = ''; });
+    if (!q) { res.style.display = 'none'; return; }
+    if (q.includes('договор') || q.includes('save')) {
+      const fn = q.includes('save') ? 'save_slot1.dat' : 'договор.pdf';
+      res.style.display = 'flex';
+      res.innerHTML = `<div><strong>🔍 Найдено в index.zip:</strong> <code>${fn}</code> лежит в <strong>Batch_014.zip</strong> (3.8 ГБ вместо 200 ГБ)</div><button class="btn btn-primary btn-sm" onclick="openSafeRestoreModal('Batch_014.zip')">📥 Скачать пакет</button>`;
+      const row = document.querySelector('#exp-list .exp-item[data-file="Batch_014.zip"]');
+      if (row) { row.style.background = 'var(--accent-soft)'; row.style.borderLeft = '3px solid var(--accent)'; }
+    } else {
+      res.style.display = 'flex'; res.innerHTML = `<span>В <code>index.zip</code> совпадений не найдено (попробуйте «договор» или «save»).</span>`;
+    }
+  }
+  function openNewFolderModal() { document.getElementById('newdir-input').value = ''; document.getElementById('newdir-modal').classList.add('open'); }
+  function confirmNewFolder() {
+    const n = document.getElementById('newdir-input').value.trim(); if (!n) return;
+    const k = expPath.join('/'); if (!expData[k]) expData[k] = [];
+    expData[k].unshift({ type: 'dir', name: n, meta: 'Новая папка' }); expData[k ? k+'/'+n : n] = [];
+    closeModal('newdir-modal'); renderExplorer(); showToast(`Папка «${n}» создана`);
+  }
+  function selectTargetFolder() { showToast(`Выбрана папка: ${expProvider} → /${expPath.join('/')}`); }
+  function clearTeraBoxRecycle() { showToast('Корзина TeraBox очищена — освобождено 14.2 ГБ'); }
+  function openSafeRestoreModal(name) {
+    pendingRestoreFile = name;
+    document.getElementById('rm-target-file').textContent = `${name} (${expProvider})`;
+    document.getElementById('rm-dest-mode').value = 'new'; toggleRestoreWarn();
+    document.getElementById('restore-modal').classList.add('open');
+  }
+  function toggleRestoreWarn() { document.getElementById('rm-overwrite-warn').style.display = document.getElementById('rm-dest-mode').value === 'overwrite' ? 'flex' : 'none'; }
+  function confirmSafeRestore() {
+    closeModal('restore-modal'); clearInterval(restoreTimer);
+    const card = document.getElementById('exp-restore-card'), txt = document.getElementById('exp-restore-txt'), pct = document.getElementById('exp-restore-pct'), bar = document.getElementById('exp-restore-bar');
+    card.style.display = 'flex'; let p = 0;
+    restoreTimer = setInterval(() => {
+      p += 20; if (p >= 100) { p = 100; clearInterval(restoreTimer); txt.textContent = `✓ ${pendingRestoreFile} восстановлен в новую папку (SHA-256 OK)`; showToast('Восстановление завершено'); }
+      else txt.textContent = `Восстановление ${pendingRestoreFile}...`;
+      pct.textContent = p + '%'; bar.style.width = p + '%';
+    }, 200);
+  }
+
+  // ==================== DIAGNOSTICS LOGS & SELF-TEST ====================
+  function setLogFilter(f, btn) {
+    logFilter = f;
+    document.querySelectorAll('#log-filters .btn').forEach(b => b.className = 'btn btn-sm');
+    btn.className = 'btn btn-primary btn-sm'; renderDiagLogs();
+  }
+  function renderDiagLogs() {
+    const q = (document.getElementById('log-search').value || '').toLowerCase();
+    const list = document.getElementById('diag-log-list');
+    const arr = diagLogs.filter(it => (logFilter === 'all' || it.level === logFilter || it.cat === logFilter) && (!q || it.msg.toLowerCase().includes(q)));
+    list.innerHTML = arr.map(it => `
+      <div class="log-entry" onclick="this.classList.toggle('expanded')">
+        <div class="log-summary">
+          <div style="display:flex; gap:7px; min-width:0;">
+            <span class="badge ${it.level==='error'?'b-err':(it.level==='warn'?'b-warn':'b-ok')}">${it.level.toUpperCase()}</span>
+            <div style="font-size:12px; min-width:0;"><div>${it.msg}</div><div style="font-size:10px; color:var(--text-muted);">${it.ts} • ${it.module}</div></div>
+          </div><span>▾</span>
+        </div>
+        <div class="log-details"><strong>Код:</strong> ${it.http} • <strong>Путь:</strong> ${it.path}<br>${it.detail}</div>
+      </div>`).join('');
+  }
+  function runSelfTest(kind) {
+    const out = document.getElementById('st-output'), pill = document.getElementById('st-status-pill');
+    out.style.display = 'block'; pill.textContent = 'Проверка...'; pill.className = 'badge b-warn';
+    setTimeout(() => {
+      pill.textContent = 'PASS ✓'; pill.className = 'badge b-ok';
+      out.innerHTML = kind === 'archiver'
+        ? '<span style="color:var(--success);">✓ [PASS] Архиватор (34 мс):</span> ZIP64 + AES-256 + SHA-256 + WinRAR OK'
+        : (kind === 'sqlite'
+          ? '<span style="color:var(--success);">✓ [PASS] SQLite WAL (11 мс):</span> PRAGMA integrity_check: ok • rev #54'
+          : '<span style="color:var(--success);">✓ [PASS] Сеть:</span> AmneziaWG (54 мс) • TeraBox OK • WebDAV OK');
+    }, 550);
+  }
+  function openRedactedLogModal() {
+    document.getElementById('redact-text').value =
+`=== AsrSafe v1.0.0 Diagnostics (Auto-Redacted) ===
+Platform: Windows 11 Portable (.\\UserData\\)
+Bottlenecks: CPU 1.1%, RAM 23.4 MB, Handles 142, Slow(>100ms): 2
+AmneziaWG PrivateKey: *** [REDACTED]
+TeraBox Cookie ndus: *** [REDACTED]
+Archive AES-256 Password: *** [REDACTED]
+[12:14:12] ERROR infra::cloud::terabox -> errno -6 /api/precreate
+[12:11:44] INFO  infra::net::amneziawg -> Handshake OK (64ms)`;
+    document.getElementById('redact-modal').classList.add('open');
+  }
+  function copyRedactedLog() {
+    const ta = document.getElementById('redact-text'); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    closeModal('redact-modal'); showToast('Безопасный лог скопирован');
+  }
+
+  let cloudLocked = false;
+  function toggleCloudLock() {
+    cloudLocked = !cloudLocked;
+    const b = document.getElementById('lock-status-badge');
+    b.textContent = cloudLocked ? '🔒 .asrbox.lock занят (Android)' : '🔓 .asrbox.lock свободен';
+    b.className = 'badge ' + (cloudLocked ? 'b-warn' : 'b-ok');
+  }
+
+  // Android Swipe
+  let sx = 0;
+  const ws = document.getElementById('workspace');
+  ws.addEventListener('touchstart', e => { sx = e.touches[0].clientX; });
+  ws.addEventListener('touchend', e => {
+    if (currentPlatform !== 'android') return;
+    const dx = e.changedTouches[0].clientX - sx;
+    if (sx < 55 && dx > 45) toggleDrawer(true);
+    if (dx < -45) toggleDrawer(false);
+  });
+
+  // Live Telemetry
+  setInterval(() => {
+    const cpu = (qRunning ? (2.1 + Math.random() * 1.2) : (0.9 + Math.random() * 0.4)).toFixed(1);
+    const ram = (qRunning ? (27.4 + Math.random() * 2.1) : (22.8 + Math.random() * 1.0)).toFixed(1);
+    const hnd = qRunning ? (168 + Math.floor(Math.random() * 12)) : (140 + Math.floor(Math.random() * 5));
+    document.querySelectorAll('.js-cpu').forEach(el => el.textContent = cpu);
+    document.querySelectorAll('.js-ram').forEach(el => el.textContent = ram);
+    document.querySelectorAll('.js-handles').forEach(el => el.textContent = hnd);
+  }, 2200);
+
+  renderExplorer();
+  renderDiagLogs();
+</script>
+</body>
+</html>

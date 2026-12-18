@@ -1,0 +1,88 @@
+name: AsrSafe CI
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  docs-and-structure:
+    name: Mandatory Docs & Icons Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify required root files and brand icons
+        run: |
+          for f in AGENTS.md SPEC.md ARCHITECTURE.md ATLAS.md DECISIONS.md HANDOFF.yaml BUGS.md CHANGELOG.md; do
+            test -f "$f" || { echo "Missing required root file: $f"; exit 1; }
+          done
+          test -f assets/icons/asrsafe.svg || { echo "Missing brand SVG icon"; exit 1; }
+          test -f assets/icons/asrsafe.ico || { echo "Missing Windows .ico icon"; exit 1; }
+          test -f assets/icons/android/ic_launcher.xml || { echo "Missing Android adaptive icon"; exit 1; }
+          echo "All mandatory root files and brand icons are present."
+
+  linux-checks:
+    name: Format, Clippy & Nextest (Linux)
+    runs-on: ubuntu-latest
+    needs: docs-and-structure
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Slint Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libfreetype6-dev \
+            libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libgl1-mesa-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "linux-ci"
+
+      - uses: taiki-e/install-action@nextest
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy (all targets)
+        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+
+      - name: Run tests with cargo-nextest
+        run: cargo nextest run --workspace --profile ci
+
+  windows-build-check:
+    name: Windows MSVC Build & Tests
+    runs-on: windows-latest
+    needs: docs-and-structure
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "windows-ci"
+
+      - uses: taiki-e/install-action@nextest
+
+      - name: Build Windows portable binary (CI profile)
+        run: cargo build --bin AsrSafe --target x86_64-pc-windows-msvc --profile ci
+
+      - name: Run tests on Windows (cargo-nextest)
+        run: cargo nextest run --workspace --target x86_64-pc-windows-msvc --profile ci

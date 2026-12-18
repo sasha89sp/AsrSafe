@@ -1,0 +1,36 @@
+project: AsrSafe
+version: 1.0.0
+current_stage: stage_1_completed
+platform_priority:
+  - windows_portable
+  - android
+  - linux
+  - macos
+  - ios
+
+completed:
+  - Созданы все 8 обязательных корневых файлов документации (AGENTS, SPEC, ARCHITECTURE, ATLAS, DECISIONS, HANDOFF, BUGS, CHANGELOG)
+  - Сгенерированы бренд-иконки «Замок-Блок» (SVG, multi-size Windows .ico, PNG 16..256, Android adaptive XML + 512px PNG)
+  - Построен 5-слойный Cargo workspace (core, infra, platform, app, ui) с лимитом <500 строк на файл и без заглушек
+  - core/: модели, слияние настроек revision_counter: u64, переносимые якоря путей, state-машины и защита ротации >50%, диагностика и маскирование секретов, планировщик пакетов, парсер AmneziaWG .conf
+  - infra/: SQLite WAL + миграции + запрет отката схемы + VACUUM INTO + .asrbox.lock, Vault AES-256-GCM + Argon2id, tracing с ротацией и redaction, BottleneckAnalyzer (CPU/RAM/Handles/>100ms), потоковый архиватор ZIP64+TAR+AES-256 + index.zip + README_RESTORE.txt + manifest.txt, USB sync_all + SHA-256, WebDavTransport, GitHub Releases updater
+  - platform/: Windows portable UserData/, Named Mutex, crash.log, Wake Lock, детектор полноэкранных игр, одноразовое питание, Android каталоги/ограничения/журнал старта, fallback для Linux/macOS/iOS
+  - app/ + ui/: 5-шаговый старт, мост Tokio ↔ Slint, Windows 11 Fluent UI (5 разделов, адаптация 1140/540/390px, строгое разделение Windows/Android настроек)
+  - CI/CD: .github/workflows/ci.yml (fmt, clippy, cargo-nextest, rust-cache, paths-ignore для *.md) и .github/workflows/release.yml (x86_64-pc-windows-msvc portable .exe + SHA-256)
+
+verification_status:
+  rust_toolchain_local: unavailable_in_container
+  ci_pending_first_github_push: true
+  web_preview_status: passed
+  rust_files_scanned: 43
+  max_file_lines: 344
+  forbidden_stubs_count: 0
+
+next_step:
+  stage: stage_2_clouds_explorer_updater
+  actions:
+    - Отправить репозиторий на GitHub и проверить зелёный прогон CI (windows-latest + ubuntu-latest)
+    - Реализовать TeraBoxTransport (cookie ndus, jsToken, 3-этапная загрузка, очистка корзины 10 дн.)
+    - Реализовать GoogleDriveTransport (OAuth 2.0 PKCE + Общая папка) и DropboxTransport
+    - Подключить интерактивный Проводник облака с поиском по index.zip и безопасным восстановлением в новую папку
+    - Добавить системный трей Windows (Shell_NotifyIconW), ярлык автозапуска и самозамену portable .exe при обновлении

@@ -1,0 +1,25 @@
+[package]
+name = "asrsafe-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "AsrSafe"
+path = "src/main.rs"
+
+[dependencies]
+asrsafe-core.workspace = true
+asrsafe-infra.workspace = true
+asrsafe-platform.workspace = true
+slint.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winres.workspace = true

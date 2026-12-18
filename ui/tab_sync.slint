@@ -1,0 +1,197 @@
+// Вкладка 1: Задачи и Облака.
+
+import { Theme } from "theme.slint";
+import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+
+export component TabSync inherits Flickable {
+    in property <string> usb-status-text: "Подключена";
+    in property <bool> usb-connected: true;
+    callback run-backup-clicked();
+    callback check-usb-clicked();
+
+    viewport-height: content.preferred-height;
+
+    content := VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: "Задачи и Облака";
+                color: Theme.text-main;
+                font-size: 17px;
+                font-weight: 700;
+            }
+            Text {
+                text: "Правило 3-2-1: Флешка USB → Облако (ZIP64 + AES-256 для WinRAR) • AmneziaWG";
+                color: Theme.text-muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 9px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "ХРАНИЛИЩА, ОБЛАКА И МАРШРУТ СЕТИ";
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    ActionButton {
+                        text: "Обновить USB";
+                        clicked => { root.check-usb-clicked(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: 9px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 5px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: "Флешка USB"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
+                                StatusBadge {
+                                    text: root.usb-status-text;
+                                    bg: root.usb-connected ? Theme.success-soft : Theme.warn-soft;
+                                    fg: root.usb-connected ? Theme.success : Theme.warn;
+                                }
+                            }
+                            Text {
+                                text: "Маркер .asrbox_target • sync_all() + SHA-256";
+                                color: Theme.text-muted;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: 9px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 5px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: "WebDAV"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
+                                StatusBadge { text: "Этап 1"; bg: Theme.success-soft; fg: Theme.success; }
+                            }
+                            Text {
+                                text: "Яндекс.Диск / Mail.ru / свой URL (rustls-tls)";
+                                color: Theme.text-muted;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: 9px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 5px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: "TeraBox"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
+                                StatusBadge { text: "Этап 2"; bg: Theme.purple-soft; fg: Theme.purple; }
+                            }
+                            Text {
+                                text: "cookie ndus + jsToken • маршрут AmneziaWG";
+                                color: Theme.text-muted;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: 9px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 5px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: "GDrive / Dropbox"; color: Theme.text-main; font-weight: 700; font-size: 12px; }
+                                StatusBadge { text: "Этап 2"; bg: Theme.accent-soft; fg: Theme.accent; }
+                            }
+                            Text {
+                                text: "OAuth 2.0 (PKCE) и общая папка по folder_id";
+                                color: Theme.text-muted;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FluentCard {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: "%DOCUMENTS%\\Work_Projects";
+                            color: Theme.text-main;
+                            font-size: 13px;
+                            font-weight: 700;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            StatusBadge { text: "AES-256 ZIP64 • 3800 МБ • INC"; }
+                            StatusBadge { text: "Переносимый якорь"; bg: Theme.success-soft; fg: Theme.success; }
+                            StatusBadge { text: "Защита >50%"; bg: Theme.warn-soft; fg: Theme.warn; }
+                        }
+                    }
+                    ActionButton {
+                        text: "▶ Запустить";
+                        primary: true;
+                        clicked => { root.run-backup-clicked(); }
+                    }
+                }
+                Text {
+                    text: "Формат: payload.tar (Stored) + WinZip AE-2 (AES-256), index.zip, README_RESTORE.txt, manifest.txt.";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
