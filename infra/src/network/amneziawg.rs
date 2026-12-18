@@ -16,9 +16,7 @@ use tokio::sync::RwLock;
 
 use asrsafe_core::AmneziaWgConfig;
 
-use super::awg_noise::{
-    build_initiation, AwgCryptoError, TransportKeys, WG_RESP_MSG_LEN,
-};
+use super::awg_noise::{build_initiation, AwgCryptoError, TransportKeys, WG_RESP_MSG_LEN};
 
 const MAX_JUNK_PACKETS_PER_BURST: usize = 64;
 const MAX_PADDING_BYTES: usize = 512;
@@ -371,7 +369,9 @@ mod tests {
             assert!((20..=50).contains(&n));
         }
 
-        mgr.send_obfuscated_initiation(b"probe").await.expect("send");
+        mgr.send_obfuscated_initiation(b"probe")
+            .await
+            .expect("send");
         let (n, _) = tokio::time::timeout(Duration::from_secs(2), server.recv_from(&mut buf))
             .await
             .expect("timeout")

@@ -98,12 +98,7 @@ impl BottleneckAnalyzer {
         }
     }
 
-    pub fn measure<T, F: FnOnce() -> T>(
-        &mut self,
-        module: &str,
-        operation: &str,
-        f: F,
-    ) -> T {
+    pub fn measure<T, F: FnOnce() -> T>(&mut self, module: &str, operation: &str, f: F) -> T {
         let start = Instant::now();
         let out = f();
         let elapsed_ms = start.elapsed().as_millis() as u64;

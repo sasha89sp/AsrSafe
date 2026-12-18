@@ -242,7 +242,9 @@ mod tests {
         store
             .replace_phone_file_index("pixel-9-pro", &records)
             .expect("replace index");
-        let loaded = store.load_phone_file_index("pixel-9-pro").expect("load idx");
+        let loaded = store
+            .load_phone_file_index("pixel-9-pro")
+            .expect("load idx");
         assert_eq!(loaded.len(), 2);
         let state = PhoneSyncState::from_records("pixel-9-pro", loaded);
         assert_eq!(state.compute_delta(&records).added.len(), 0);
@@ -260,12 +262,24 @@ mod tests {
         store
             .upsert_phone_packages("pixel-9-pro", &pkgs)
             .expect("upsert pkgs");
-        assert_eq!(store.list_phone_packages("pixel-9-pro").expect("pkgs").len(), 1);
+        assert_eq!(
+            store
+                .list_phone_packages("pixel-9-pro")
+                .expect("pkgs")
+                .len(),
+            1
+        );
 
         store.delete_phone_device("pixel-9-pro").expect("del dev");
         assert!(store.list_phone_devices().expect("empty devs").is_empty());
-        assert!(store.load_phone_file_index("pixel-9-pro").expect("empty idx").is_empty());
-        assert!(store.list_phone_packages("pixel-9-pro").expect("empty pkgs").is_empty());
+        assert!(store
+            .load_phone_file_index("pixel-9-pro")
+            .expect("empty idx")
+            .is_empty());
+        assert!(store
+            .list_phone_packages("pixel-9-pro")
+            .expect("empty pkgs")
+            .is_empty());
     }
 
     #[test]

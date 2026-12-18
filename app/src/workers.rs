@@ -137,7 +137,11 @@ pub fn trigger_update_check(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
                 format!("Доступна новая версия: {latest_version} (требуется проверка SHA-256)")
             }
             Err(err) => {
-                tracing::warn!(target: "asrsafe::updater", error = %err, "Проверка обновлений недоступна");
+                tracing::warn!(
+                    target: "asrsafe::updater",
+                    error = %err,
+                    "Проверка обновлений недоступна"
+                );
                 "Не удалось связаться с GitHub Releases (проверьте сеть или имя репозитория)."
                     .to_string()
             }

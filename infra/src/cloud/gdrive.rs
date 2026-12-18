@@ -209,7 +209,8 @@ impl CloudTransport for GoogleDriveTransport {
                 GoogleDriveMode::OAuth2 { .. } => "root",
             };
 
-            let init_url = format!("{DRIVE_UPLOAD_API}?uploadType=resumable&supportsAllDrives=true");
+            let init_url =
+                format!("{DRIVE_UPLOAD_API}?uploadType=resumable&supportsAllDrives=true");
             let meta = json!({ "name": file_name, "parents": [parent_id] });
             let init_resp = self
                 .apply_auth(

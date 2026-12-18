@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::archiver::{safe_restore_destination, sha256_file, unpack_batch, BackupIndex, IndexEntry};
+use super::archiver::{
+    safe_restore_destination, sha256_file, unpack_batch, BackupIndex, IndexEntry,
+};
 
 #[derive(Debug, Error)]
 pub enum ExplorerError {

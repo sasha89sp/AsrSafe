@@ -190,7 +190,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("asrsafe_db_test_{}", uuid::Uuid::new_v4()));
         let db_path = dir.join("asrsafe.db");
         let store = SqliteStore::open(&db_path).expect("open wal");
-        assert_eq!(store.migrate().expect("migrate"), migrations::APP_SCHEMA_VERSION);
+        assert_eq!(
+            store.migrate().expect("migrate"),
+            migrations::APP_SCHEMA_VERSION
+        );
         assert_eq!(store.integrity_check().expect("integrity"), "ok");
 
         let mut local = store.load_settings("pc-a").expect("load");
@@ -203,7 +206,9 @@ mod tests {
         remote.revision_counter = 5;
         remote.updated_by_device = "android-1".to_string();
 
-        let merged = store.merge_and_save_settings(&remote, "pc-a").expect("merge");
+        let merged = store
+            .merge_and_save_settings(&remote, "pc-a")
+            .expect("merge");
         assert_eq!(merged.revision_counter, 5);
         assert_eq!(merged.value.window_width, 540);
 

@@ -32,6 +32,6 @@ pub use phone_lan::{
 };
 pub use secrets::{export_password_memo, SecretsVault, VaultError};
 pub use updater::{
-    backup_userdata_dir, select_platform_asset, verify_sha256_file, ReleaseInfo,
-    UpdateCheckResult, UpdaterError,
+    backup_userdata_dir, select_platform_asset, verify_sha256_file, ReleaseInfo, UpdateCheckResult,
+    UpdaterError,
 };

@@ -34,7 +34,8 @@ pub fn map_errno_to_error(errno: i32, context: &str) -> CloudError {
     match classify_errno(errno) {
         TeraBoxErrno::SessionExpired => CloudError::Auth {
             code: errno,
-            message: "Истекла сессия TeraBox (cookie ndus). Обновите ndus в настройках.".to_string(),
+            message:
+                "Истекла сессия TeraBox (cookie ndus). Обновите ndus в настройках.".to_string(),
         },
         TeraBoxErrno::JsTokenInvalid => CloudError::Auth {
             code: errno,

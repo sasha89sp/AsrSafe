@@ -60,9 +60,10 @@ impl SqliteStore {
     }
 
     pub fn delete_cloud(&self, id: Uuid) -> Result<bool, DbError> {
-        let affected = self
-            .conn
-            .execute("DELETE FROM cloud_accounts WHERE id = ?1", params![id.to_string()])?;
+        let affected = self.conn.execute(
+            "DELETE FROM cloud_accounts WHERE id = ?1",
+            params![id.to_string()],
+        )?;
         Ok(affected > 0)
     }
 
@@ -97,10 +98,14 @@ impl SqliteStore {
 
     pub fn delete_task(&self, id: Uuid) -> Result<bool, DbError> {
         let id_str = id.to_string();
-        self.conn
-            .execute("DELETE FROM queue_checkpoints WHERE task_id = ?1", params![&id_str])?;
-        self.conn
-            .execute("DELETE FROM file_index_cache WHERE task_id = ?1", params![&id_str])?;
+        self.conn.execute(
+            "DELETE FROM queue_checkpoints WHERE task_id = ?1",
+            params![&id_str],
+        )?;
+        self.conn.execute(
+            "DELETE FROM file_index_cache WHERE task_id = ?1",
+            params![&id_str],
+        )?;
         let affected = self
             .conn
             .execute("DELETE FROM backup_tasks WHERE id = ?1", params![id_str])?;
@@ -130,8 +135,10 @@ impl SqliteStore {
     }
 
     pub fn clear_checkpoint(&self, task_id: &str) -> Result<(), DbError> {
-        self.conn
-            .execute("DELETE FROM queue_checkpoints WHERE task_id = ?1", params![task_id])?;
+        self.conn.execute(
+            "DELETE FROM queue_checkpoints WHERE task_id = ?1",
+            params![task_id],
+        )?;
         Ok(())
     }
 
@@ -161,8 +168,10 @@ impl SqliteStore {
         task_id: &str,
         rows: &[CachedIndexRow],
     ) -> Result<(), DbError> {
-        self.conn
-            .execute("DELETE FROM file_index_cache WHERE task_id = ?1", params![task_id])?;
+        self.conn.execute(
+            "DELETE FROM file_index_cache WHERE task_id = ?1",
+            params![task_id],
+        )?;
         let mut stmt = self.conn.prepare(
             "INSERT INTO file_index_cache (task_id, relative_path, size_bytes, mtime_unix, batch_name, sha256)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -231,8 +240,13 @@ mod tests {
         assert_eq!(store.list_tasks().expect("list tasks").len(), 1);
 
         let tid = task.id.to_string();
-        store.save_checkpoint(&tid, 1, 1, 3, Some("up-1")).expect("cp");
-        let cp = store.load_checkpoint(&tid).expect("load cp").expect("exists");
+        store
+            .save_checkpoint(&tid, 1, 1, 3, Some("up-1"))
+            .expect("cp");
+        let cp = store
+            .load_checkpoint(&tid)
+            .expect("load cp")
+            .expect("exists");
         assert_eq!(cp.completed_batches, 1);
 
         store

@@ -240,7 +240,9 @@ impl CloudTransport for TeraBoxTransport {
     fn mkdir<'a>(&'a self, remote_dir: &'a str) -> BoxFuture<'a, Result<(), CloudError>> {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
-            let url = format!("https://{host}/api/create?a=commit&app_id=250528&jsToken={js_token}");
+            let url = format!(
+                "https://{host}/api/create?a=commit&app_id=250528&jsToken={js_token}"
+            );
             let body = format!(
                 "path={}&isdir=1&block_list=%5B%5D",
                 urlencoding::encode(remote_dir)

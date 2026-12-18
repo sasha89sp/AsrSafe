@@ -71,7 +71,10 @@ mod tests {
     fn expired_lock_becomes_free_for_other_device() {
         let mut lock = CloudLockFile::acquire("win-pc-1", "windows", 60);
         lock.expires_at = Utc::now() - Duration::seconds(5);
-        assert_eq!(lock.status_for("android-1", Utc::now()), CloudLockStatus::Free);
+        assert_eq!(
+            lock.status_for("android-1", Utc::now()),
+            CloudLockStatus::Free
+        );
     }
 
     #[test]

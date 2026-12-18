@@ -82,15 +82,16 @@ impl ProxyConfig {
             host.to_string()
         };
         let auth = match (&self.username, &self.password) {
-            (Some(u), Some(p)) if !u.is_empty() => format!(
-                "{}:{}@",
-                urlencoding::encode(u),
-                urlencoding::encode(p)
-            ),
+            (Some(u), Some(p)) if !u.is_empty() => {
+                format!("{}:{}@", urlencoding::encode(u), urlencoding::encode(p))
+            }
             (Some(u), None) if !u.is_empty() => format!("{}@", urlencoding::encode(u)),
             _ => String::new(),
         };
-        Ok(Some(format!("{scheme}://{auth}{formatted_host}:{}", self.port)))
+        Ok(Some(format!(
+            "{scheme}://{auth}{formatted_host}:{}",
+            self.port
+        )))
     }
 
     /// Безопасное представление прокси для UI и журналов (без пароля).

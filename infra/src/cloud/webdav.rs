@@ -61,8 +61,8 @@ impl WebDavTransport {
 impl CloudTransport for WebDavTransport {
     fn check_quota(&self) -> BoxFuture<'_, Result<QuotaInfo, CloudError>> {
         Box::pin(async move {
-            let method = Method::from_bytes(b"PROPFIND")
-                .map_err(|e| CloudError::Parse(e.to_string()))?;
+            let method =
+                Method::from_bytes(b"PROPFIND").map_err(|e| CloudError::Parse(e.to_string()))?;
             let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>"#;
             let resp = self
                 .client
@@ -97,8 +97,8 @@ impl CloudTransport for WebDavTransport {
         remote_dir: &'a str,
     ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
-            let method = Method::from_bytes(b"PROPFIND")
-                .map_err(|e| CloudError::Parse(e.to_string()))?;
+            let method =
+                Method::from_bytes(b"PROPFIND").map_err(|e| CloudError::Parse(e.to_string()))?;
             let resp = self
                 .client
                 .request(method, self.full_url(remote_dir))
