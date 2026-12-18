@@ -45,64 +45,64 @@ pub fn pack_streaming_batch(
     let mut skipped_files = Vec::new();
 
     let mut zip = ZipWriter::new(out_file);
-        let mut options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Stored)
-            .large_file(true);
+    let mut options = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Stored)
+        .large_file(true);
 
-        if let Some(pwd) = password {
-            if !pwd.is_empty() {
-                options = options.with_aes_encryption(AesMode::Aes256, pwd);
-            }
+    if let Some(pwd) = password {
+        if !pwd.is_empty() {
+            options = options.with_aes_encryption(AesMode::Aes256, pwd);
+        }
+    }
+
+    zip.start_file(PAYLOAD_TAR_NAME, options)?;
+    let mut tar_builder = TarBuilder::new(&mut zip);
+
+    for rel in relative_files {
+        let full_path = source_root.join(rel);
+        let Some(before) = file_fingerprint(&full_path) else {
+            skipped_files.push(rel.clone());
+            continue;
+        };
+        let Some(mut src_file) = open_with_retry(&full_path) else {
+            skipped_files.push(rel.clone());
+            continue;
+        };
+
+        let mut header = TarHeader::new_gnu();
+        header.set_size(before.0);
+        header.set_mode(0o644);
+        header.set_mtime(before.1.max(0) as u64);
+        header.set_cksum();
+
+        let normalized_name = rel.replace('\\', "/");
+        let append_res = tar_builder.append_data(&mut header, &normalized_name, &mut src_file);
+        if let Err(err) = append_res {
+            tracing::warn!(
+                target: "asrsafe::archiver",
+                file = %normalized_name,
+                error = %err,
+                "Ошибка потокового чтения файла — пропущен до INC"
+            );
+            skipped_files.push(rel.clone());
+            continue;
         }
 
-        zip.start_file(PAYLOAD_TAR_NAME, options)?;
-        let mut tar_builder = TarBuilder::new(&mut zip);
-
-        for rel in relative_files {
-            let full_path = source_root.join(rel);
-            let Some(before) = file_fingerprint(&full_path) else {
-                skipped_files.push(rel.clone());
-                continue;
-            };
-            let Some(mut src_file) = open_with_retry(&full_path) else {
-                skipped_files.push(rel.clone());
-                continue;
-            };
-
-            let mut header = TarHeader::new_gnu();
-            header.set_size(before.0);
-            header.set_mode(0o644);
-            header.set_mtime(before.1.max(0) as u64);
-            header.set_cksum();
-
-            let normalized_name = rel.replace('\\', "/");
-            let append_res = tar_builder.append_data(&mut header, &normalized_name, &mut src_file);
-            if let Err(err) = append_res {
-                tracing::warn!(
-                    target: "asrsafe::archiver",
-                    file = %normalized_name,
-                    error = %err,
-                    "Ошибка потокового чтения файла — пропущен до INC"
-                );
-                skipped_files.push(rel.clone());
-                continue;
-            }
-
-            let after = file_fingerprint(&full_path);
-            if after != Some(before) {
-                tracing::warn!(
-                    target: "asrsafe::archiver",
-                    file = %normalized_name,
-                    "Файл изменился во время чтения — будет переснят в следующем INC"
-                );
-                skipped_files.push(rel.clone());
-            }
-            packed_files.push(normalized_name);
+        let after = file_fingerprint(&full_path);
+        if after != Some(before) {
+            tracing::warn!(
+                target: "asrsafe::archiver",
+                file = %normalized_name,
+                "Файл изменился во время чтения — будет переснят в следующем INC"
+            );
+            skipped_files.push(rel.clone());
         }
+        packed_files.push(normalized_name);
+    }
 
-        tar_builder.finish()?;
-        drop(tar_builder);
-        let mut out_file = zip.finish()?;
+    tar_builder.finish()?;
+    drop(tar_builder);
+    let mut out_file = zip.finish()?;
 
     out_file.flush()?;
     if fsync_output {

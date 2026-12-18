@@ -317,7 +317,7 @@ pub fn spawn_android_backup_cloud(
                     .collect(),
             };
             let _ = write_encrypted_index(&idx, &out_dir.join(INDEX_ZIP_NAME), pwd.as_deref());
-            let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), pwd.is_some());
+            let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), "Android LAN Backup");
             let _ = write_manifest(
                 &out_dir.join(MANIFEST_NAME),
                 &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
