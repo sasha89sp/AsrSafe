@@ -1,0 +1,6 @@
+[profile.ci]
+retries = 0
+failure-output = "immediate-final"
+success-output = "never"
+slow-timeout = { period = "60s" }
+filter-threads = 1
