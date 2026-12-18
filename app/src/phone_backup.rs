@@ -219,7 +219,7 @@ pub fn spawn_phone_backup(
             .vault
             .lock()
             .ok()
-            .and_then(|v| v.get("archive_password").map(|s| s.to_string()));
+            .and_then(|v| v.get("archive.password").map(|s| s.to_string()));
         let weak_cb = weak.clone();
 
         let res = tokio::task::spawn_blocking(move || -> Result<String, BackupSourceError> {

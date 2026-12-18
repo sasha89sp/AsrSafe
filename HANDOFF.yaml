@@ -17,13 +17,14 @@ completed:
   - Этап 5 (AmneziaWG криптостек): добавлен опциональный PresharedKey в core/src/amneziawg_conf.rs и реализован полноценный Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s в infra/src/network/awg_noise.rs (x25519-dalek, chacha20poly1305, blake2, ZeroizeOnDrop, replay-защита), интегрирован в AwgTunnelManager + loopback-тест + UI-управление .conf в TabPlatform
   - Этап 5 (Android APK): общий запуск вынесен в app/src/lib.rs (cdylib + android_main для backend-android-activity-06), создан Gradle-проект android/ (MainActivity с ASRSAFE_FILES_DIR, AsrSafeForegroundService с PARTIAL_WAKE_LOCK через FileObserver на .wake_lock_active, AndroidManifest.xml, adaptive icons), обновлён .github/workflows/android.yml для сборки app-debug.apk
   - Модуль бэкапа Android (Шаги 1–5): полностью реализованы ядро/SQLite v2, Windows USB-MTP (WPD COM), USB/Wireless ADB (Максимальный режим + Root), шифрованный Wi-Fi LAN-мост (X25519 + 6-значный PIN + ChaCha20-Poly1305 + докачка + SHA-256) и автономный Android On-Device мост (Kotlin + Rust + Slint + защитные пороги батареи/температуры/Wi-Fi/зарядки)
+  - Финализация: исправлен ключ шифрования (archive.password) в phone_backup.rs и phone_adb_actions.rs, добавлена прямая отправка Android → Облако (spawn_android_backup_cloud), настроена опциональная подпись app-release.apk в Gradle/android.yml (ANDROID_KEYSTORE_*) и актуализирован BUGS.md
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_first_github_push: true
   web_preview_status: passed
   files_scanned: 79
-  max_file_lines: 490
+  max_file_lines: 492
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 

@@ -73,6 +73,13 @@
 - Реализован автономный Android On-Device мост строго на Kotlin + Rust + Slint (ADR-016, ADR-020): `AsrSafeDeviceExporter.kt` (`status.json`, `contacts.vcf`, `sms_and_calls.json`, `packages.json`), read-only разрешения в `AndroidManifest.xml`, наблюдение за `.export_request` в `AsrSafeForegroundService.kt`, `MainActivity.kt`, `platform/src/android/phone_source.rs` (`AndroidPhoneSource`), защитные пороги `DeviceHealthState::evaluate_guards` (`<20%`, `≥43°C`, Wi-Fi, зарядка) с unit-тестом.
 - Добавлен `app/src/phone_lan_actions.rs` (Windows LAN-приёмник с PIN и Android LAN-отправка с `PARTIAL_WAKE_LOCK`), Android-only панель `ui/android_backup_panel.slint` в `ui/tab_platform.slint` и кнопка запуска LAN-приёмника в Windows-only `ui/phone_panel.slint`.
 
+### Исправлено и доведено (Финализация)
+- Исправлен ключ пароля архива в `app/src/phone_backup.rs` и `app/src/phone_adb_actions.rs` (`archive_password` → `archive.password`) для единого шифрования и поиска в `index.zip`.
+- В `app/src/phone_lan_actions.rs` и `ui/android_backup_panel.slint` добавлена прямая автономная отправка **Android → Облако** (защитные пороги + `PARTIAL_WAKE_LOCK` + `ZIP64 + Stored TAR + AES-256` + `CloudTransport` с прокси).
+- В `android/app/build.gradle.kts` и `.github/workflows/android.yml` добавлена опциональная подпись `app-release.apk` через секреты GitHub Actions (`ANDROID_KEYSTORE_*`) с автоматическим fallback на `app-debug.apk`.
+- Актуализирован `BUGS.md` с честными ограничениями MTP, ADB (Android 12–15+), прав SMS/звонков и UDP-маяка в Wi-Fi.
+
+
 
 
 

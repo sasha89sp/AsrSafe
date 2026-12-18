@@ -11,6 +11,7 @@ export component AndroidBackupPanel inherits FluentCard {
 
     callback refresh-clicked();
     callback send-lan-clicked();
+    callback backup-cloud-clicked();
 
     VerticalLayout {
         padding: 12px;
@@ -101,9 +102,13 @@ export component AndroidBackupPanel inherits FluentCard {
                 clicked => { root.refresh-clicked(); }
             }
             ActionButton {
-                text: "Отправить на ПК (LAN)";
+                text: "На ПК (LAN)";
                 primary: true;
                 clicked => { root.send-lan-clicked(); }
+            }
+            ActionButton {
+                text: "В облако";
+                clicked => { root.backup-cloud-clicked(); }
             }
         }
     }

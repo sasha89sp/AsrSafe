@@ -38,6 +38,7 @@ export component TabPlatform inherits Flickable {
     callback preview-startup-error();
     callback android-refresh-device();
     callback android-send-lan();
+    callback android-backup-cloud();
 
     viewport-height: content.preferred-height;
 
@@ -259,6 +260,7 @@ export component TabPlatform inherits Flickable {
             include-obb <=> root.phone-cat-apks;
             refresh-clicked => { root.android-refresh-device(); }
             send-lan-clicked => { root.android-send-lan(); }
+            backup-cloud-clicked => { root.android-backup-cloud(); }
         }
 
         // Общий блок пошагового журнала старта

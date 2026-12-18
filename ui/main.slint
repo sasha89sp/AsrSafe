@@ -182,6 +182,7 @@ export component MainWindow inherits Window {
     callback phone-start-lan-receiver();
     callback android-refresh-device();
     callback android-send-lan();
+    callback android-backup-cloud();
     callback phone-dry-run();
     callback phone-run();
 
@@ -436,6 +437,7 @@ export component MainWindow inherits Window {
                     preview-startup-error => { root.startup-error-open = true; }
                     android-refresh-device => { root.android-refresh-device(); }
                     android-send-lan => { root.android-send-lan(); }
+                    android-backup-cloud => { root.android-backup-cloud(); }
                 }
 
                 // Невидимая зона свайпа от левого края для Android / узкого окна

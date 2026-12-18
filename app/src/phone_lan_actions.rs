@@ -182,6 +182,193 @@ pub fn spawn_android_send_lan(
     });
 }
 
+/// Автономный бэкап Android → Облако (минуя ПК): проверяет защитные пороги,
+/// удерживает `PARTIAL_WAKE_LOCK`, упаковывает инкремент в `ZIP64 + Stored TAR + AES-256`
+/// и загружает в первое настроенное облако (с учётом `vault.enc` и прокси).
+pub fn spawn_android_backup_cloud(
+    weak: Weak<MainWindow>,
+    ctx: Arc<AppContext>,
+    wifi_only: bool,
+    charging_only: bool,
+    include_obb: bool,
+) {
+    use std::collections::HashSet;
+    use asrsafe_core::{PhoneFileRecord, PhoneSyncState, SourceEntry};
+    use asrsafe_infra::archiver::{
+        write_encrypted_index, write_manifest, write_restore_readme, BackupIndex, IndexEntry,
+        INDEX_ZIP_NAME, MANIFEST_NAME, README_RESTORE_NAME,
+    };
+    use asrsafe_infra::pack_streaming_batch_from_source;
+
+    ui_update(&weak, |win| {
+        win.set_active_tab(1);
+        win.set_queue_stage_text("Android → Облако: проверка батареи, Wi-Fi и облачного аккаунта...".into());
+        win.set_queue_progress(0.05);
+        win.set_queue_progress_label("5%".into());
+    });
+
+    ctx.runtime.spawn(async move {
+        let store = Arc::clone(&ctx.store);
+        let paths = ctx.paths.clone();
+        let vault_snap = ctx.vault.lock().ok().map(|v| v.clone());
+        let proxy = ctx.proxy.lock().ok().and_then(|p| p.clone());
+        let pwd = vault_snap
+            .as_ref()
+            .and_then(|v| v.get("archive.password").map(String::from));
+
+        let cloud_account = store
+            .lock()
+            .ok()
+            .and_then(|s| s.list_clouds().ok())
+            .and_then(|list| {
+                list.into_iter()
+                    .find(|c| c.kind != asrsafe_core::CloudProviderKind::LocalUsb)
+            });
+
+        let packed_res = tokio::task::spawn_blocking(move || -> Result<(std::path::PathBuf, String, usize, String), String> {
+            let health = asrsafe_platform::read_device_health().unwrap_or_default();
+            health.evaluate_guards(wifi_only, charging_only)?;
+
+            let source = asrsafe_platform::open_android_phone_source(include_obb)
+                .map_err(|e| e.to_string())?;
+            let dev_key = source.source_id().to_string();
+            let all = source.list_entries().map_err(|e| e.to_string())?;
+            let prev = store
+                .lock()
+                .ok()
+                .and_then(|s| s.load_phone_file_index(&dev_key).ok())
+                .unwrap_or_default();
+            let sync = PhoneSyncState::from_records(&dev_key, prev.clone());
+            let cur: Vec<PhoneFileRecord> = all
+                .iter()
+                .map(|e| PhoneFileRecord {
+                    device_id: dev_key.clone(),
+                    relative_path: e.relative_path.replace('\\', "/"),
+                    size_bytes: e.size_bytes,
+                    mtime_unix: e.mtime_unix,
+                    batch_name: String::new(),
+                    sha256: String::new(),
+                    category: e.category_hint,
+                })
+                .collect();
+            let delta = sync.compute_delta(&cur);
+            let changed: HashSet<String> = delta
+                .added
+                .iter()
+                .chain(delta.modified.iter())
+                .map(|r| r.relative_path.clone())
+                .collect();
+            let pending: Vec<SourceEntry> = all
+                .into_iter()
+                .filter(|e| changed.contains(&e.relative_path.replace('\\', "/")))
+                .collect();
+            if pending.is_empty() {
+                return Err("Новых или изменённых файлов на телефоне нет.".to_string());
+            }
+
+            let ts = Utc::now().format("%Y%m%d_%H%M%S").to_string();
+            let out_dir = paths.data_dir.join("LastRun").join(format!("android_cloud_{ts}"));
+            std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+            let batch_name = "Batch_001.zip".to_string();
+            let batch_path = out_dir.join(&batch_name);
+
+            asrsafe_platform::set_wake_lock(true);
+            let pack = pack_streaming_batch_from_source(
+                source.as_ref(),
+                &pending,
+                &batch_path,
+                pwd.as_deref(),
+                false,
+            );
+            asrsafe_platform::set_wake_lock(false);
+            let packed = pack.map_err(|e| e.to_string())?;
+
+            let idx = BackupIndex {
+                task_name: format!("AndroidCloud_{dev_key}"),
+                entries: pending
+                    .iter()
+                    .map(|e| IndexEntry {
+                        relative_path: e.relative_path.clone(),
+                        batch_name: batch_name.clone(),
+                        size_bytes: e.size_bytes,
+                        mtime_unix: e.mtime_unix,
+                    })
+                    .collect(),
+            };
+            let _ = write_encrypted_index(&idx, &out_dir.join(INDEX_ZIP_NAME), pwd.as_deref());
+            let _ = write_restore_readme(&out_dir.join(README_RESTORE_NAME), pwd.is_some());
+            let _ = write_manifest(
+                &out_dir.join(MANIFEST_NAME),
+                &[(batch_name.clone(), packed.archive_sha256.clone(), packed.archive_size_bytes)],
+            );
+
+            let packed_set: HashSet<&str> = packed.packed_files.iter().map(String::as_str).collect();
+            let mut next_index = prev;
+            next_index.retain(|r| !packed_set.contains(r.relative_path.as_str()));
+            for e in &pending {
+                let norm = e.relative_path.replace('\\', "/");
+                if packed_set.contains(norm.as_str()) {
+                    next_index.push(PhoneFileRecord {
+                        device_id: dev_key.clone(),
+                        relative_path: norm,
+                        size_bytes: e.size_bytes,
+                        mtime_unix: e.mtime_unix,
+                        batch_name: batch_name.clone(),
+                        sha256: String::new(),
+                        category: e.category_hint,
+                    });
+                }
+            }
+            if let Ok(st) = store.lock() {
+                let _ = st.replace_phone_file_index(&dev_key, &next_index);
+            }
+            Ok((out_dir, batch_name, packed.packed_files.len(), ts))
+        })
+        .await;
+
+        let msg = match packed_res {
+            Ok(Ok((out_dir, batch_name, count, ts))) => {
+                if let (Some(cloud), Some(vault)) = (cloud_account, vault_snap.as_ref()) {
+                    match crate::cloud_actions::build_cloud_transport(&cloud, vault, proxy.as_ref()) {
+                        Ok(transport) => {
+                            let remote_dir = format!("/AsrSafe/Android_{ts}");
+                            let _ = transport.mkdir(&remote_dir).await;
+                            let mut upload_err = None;
+                            for fname in [batch_name.as_str(), "index.zip", "manifest.txt", "README_RESTORE.txt"] {
+                                let p = out_dir.join(fname);
+                                if p.is_file() {
+                                    let rpath = format!("{remote_dir}/{fname}");
+                                    if let Err(e) = transport.upload_chunked_resumable(&p, &rpath).await {
+                                        upload_err = Some(e.to_string());
+                                        break;
+                                    }
+                                }
+                            }
+                            match upload_err {
+                                None => format!("Android → Облако ({}) завершено: {count} файлов • {remote_dir}", cloud.name),
+                                Some(e) => format!("Пакет собран ({count} файлов), но загрузка в {} прервана: {e}", cloud.name),
+                            }
+                        }
+                        Err(e) => format!("Пакет собран ({count} файлов), но транспорт облака не готов: {e}"),
+                    }
+                } else {
+                    format!("Пакет Android собран ({count} файлов) в {} — добавьте облако и откройте vault.enc для загрузки.", out_dir.display())
+                }
+            }
+            Ok(Err(e)) => e,
+            Err(e) => format!("Поток Android → Облако прерван: {e}"),
+        };
+
+        ui_update(&weak, move |win| {
+            win.set_queue_progress(1.0);
+            win.set_queue_progress_label("100%".into());
+            win.set_queue_stage_text(msg.clone().into());
+            win.set_android_backup_status(msg.clone().into());
+            win.set_toast_text(msg.into());
+        });
+    });
+}
+
 /// Привязывает обработчики Wi-Fi LAN (Windows приёмник) и Android On-Device отправки к `MainWindow`.
 pub fn bind_lan_and_android_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
     use slint::ComponentHandle;
@@ -218,6 +405,21 @@ pub fn bind_lan_and_android_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
                     wifi_only,
                     charging_only,
                     include_obb,
+                );
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_android_backup_cloud(move || {
+            if let Some(win) = weak.upgrade() {
+                spawn_android_backup_cloud(
+                    weak.clone(),
+                    Arc::clone(&c),
+                    win.get_android_wifi_only(),
+                    win.get_android_charging_only(),
+                    win.get_phone_cat_apks(),
                 );
             }
         });
