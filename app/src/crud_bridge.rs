@@ -8,11 +8,11 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use uuid::Uuid;
 
 use asrsafe_core::{
-    BackupStrategy, CloudAccount, CloudProviderKind, NetworkRoute, PackMode, ProxyProtocol,
-    UsbFallbackRule,
+    BackupStrategy, CloudAccount, CloudProviderKind, NetworkRoute, ProxyProtocol, UsbFallbackRule,
 };
 use asrsafe_infra::SecretsVault;
 
+use crate::task_crud::pack_label;
 use crate::workers::AppContext;
 use crate::{CloudCardData, MainWindow, TaskCardData};
 
@@ -102,30 +102,6 @@ fn route_from_idx(idx: i32) -> NetworkRoute {
             label: "AWG".to_string(),
         },
         _ => NetworkRoute::Direct,
-    }
-}
-
-pub(crate) fn pack_mode_from_idx(idx: i32) -> PackMode {
-    match idx {
-        0 => PackMode::Direct,
-        1 => PackMode::EncryptSingle,
-        _ => PackMode::EncryptAndSplit,
-    }
-}
-
-pub(crate) fn pack_mode_to_idx(mode: PackMode) -> i32 {
-    match mode {
-        PackMode::Direct => 0,
-        PackMode::EncryptSingle => 1,
-        PackMode::EncryptAndSplit => 2,
-    }
-}
-
-fn pack_label(mode: PackMode, split_mb: u32) -> String {
-    match mode {
-        PackMode::Direct => "Direct".to_string(),
-        PackMode::EncryptSingle => "AES Single".to_string(),
-        PackMode::EncryptAndSplit => format!("Split {split_mb}МБ"),
     }
 }
 
@@ -369,10 +345,17 @@ fn bind_cloud_modal_callbacks(
                 g.editing_new_cloud = false;
                 g.active_cloud_id = Some(id);
             }
+            let display_url = if acc.kind == CloudProviderKind::LocalUsb
+                && acc.endpoint_url.trim().is_empty()
+            {
+                acc.root_folder
+            } else {
+                acc.endpoint_url
+            };
             win.set_cloud_modal_is_new(false);
             win.set_cloud_name_input(acc.name.into());
             win.set_cloud_kind_idx(cloud_kind_to_idx(acc.kind));
-            win.set_cloud_url_input(acc.endpoint_url.into());
+            win.set_cloud_url_input(display_url.into());
             win.set_cloud_user_input(user.into());
             win.set_cloud_secret_input("".into());
             win.set_cloud_route_idx(route_to_idx(&acc.route));
@@ -408,6 +391,10 @@ fn bind_cloud_modal_callbacks(
             }
             let kind = cloud_kind_from_idx(win.get_cloud_kind_idx());
             let url = win.get_cloud_url_input().trim().to_string();
+            if kind == CloudProviderKind::LocalUsb && url.is_empty() {
+                win.set_toast_text("Укажите путь к локальной папке или USB".into());
+                return;
+            }
             let user = win.get_cloud_user_input().trim().to_string();
             let secret = win.get_cloud_secret_input().to_string();
             let route = route_from_idx(win.get_cloud_route_idx());
@@ -422,7 +409,7 @@ fn bind_cloud_modal_callbacks(
                     }
                 })
                 .unwrap_or_else(Uuid::new_v4);
-            let root_folder = if kind == CloudProviderKind::LocalUsb && !url.is_empty() {
+            let root_folder = if kind == CloudProviderKind::LocalUsb {
                 url.clone()
             } else {
                 "/AsrSafe".to_string()

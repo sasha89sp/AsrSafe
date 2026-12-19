@@ -131,7 +131,17 @@ pub fn spawn_explorer_list(
         let kind = provider_kind_from_explorer_idx(provider_idx);
         if kind == CloudProviderKind::LocalUsb {
             let local_root = if dir_path == "/" || dir_path.trim().is_empty() {
-                paths.data_dir.join("LastRun")
+                store
+                    .lock()
+                    .ok()
+                    .and_then(|s| s.list_clouds().ok())
+                    .and_then(|list| {
+                        list.into_iter()
+                            .find(|c| c.kind == CloudProviderKind::LocalUsb && c.enabled)
+                    })
+                    .map(|c| PathBuf::from(c.root_folder))
+                    .filter(|p| p.is_dir())
+                    .unwrap_or_else(|| paths.data_dir.join("LastRun"))
             } else {
                 PathBuf::from(&dir_path)
             };
@@ -145,7 +155,7 @@ pub fn spawn_explorer_list(
                 .await
                 .unwrap_or_default();
             let status = if rows.is_empty() {
-                "Каталог LastRun пуст. Запустите задачу резервного копирования.".to_string()
+                "Локальный каталог пуст. Запустите задачу резервного копирования.".to_string()
             } else {
                 format!("Локальных элементов: {}", rows.len())
             };

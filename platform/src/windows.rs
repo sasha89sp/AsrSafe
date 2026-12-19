@@ -322,133 +322,14 @@ pub fn open_android_phone_source(
     ))
 }
 
-#[repr(C)]
-struct BrowseInfoW {
-    hwnd_owner: *mut std::ffi::c_void,
-    pidl_root: *const std::ffi::c_void,
-    psz_display_name: *mut u16,
-    lpsz_title: *const u16,
-    ul_flags: u32,
-    lpfn: *const std::ffi::c_void,
-    lparam: isize,
-    i_image: i32,
-}
-
-#[repr(C)]
-struct OpenFileNameW {
-    l_struct_size: u32,
-    hwnd_owner: *mut std::ffi::c_void,
-    h_instance: *mut std::ffi::c_void,
-    lpstr_filter: *const u16,
-    lpstr_custom_filter: *mut u16,
-    n_max_cust_filter: u32,
-    n_filter_index: u32,
-    lpstr_file: *mut u16,
-    n_max_file: u32,
-    lpstr_file_title: *mut u16,
-    n_max_file_title: u32,
-    lpstr_initial_dir: *const u16,
-    lpstr_title: *const u16,
-    flags: u32,
-    n_file_offset: u16,
-    n_file_extension: u16,
-    lpstr_def_ext: *const u16,
-    l_cust_data: isize,
-    lpfn_hook: *const std::ffi::c_void,
-    lp_template_name: *const u16,
-    pv_reserved: *mut std::ffi::c_void,
-    dw_reserved: u32,
-    flags_ex: u32,
-}
-
-#[link(name = "shell32")]
-extern "system" {
-    fn SHBrowseForFolderW(lpbi: *const BrowseInfoW) -> *mut std::ffi::c_void;
-    fn SHGetPathFromIDListW(pidl: *const std::ffi::c_void, psz_path: *mut u16) -> i32;
-}
-#[link(name = "ole32")]
-extern "system" {
-    fn CoTaskMemFree(pv: *mut std::ffi::c_void);
-    fn CoInitializeEx(pv: *mut std::ffi::c_void, dw: u32) -> i32;
-    fn CoUninitialize();
-}
-#[link(name = "comdlg32")]
-extern "system" {
-    fn GetOpenFileNameW(lpofn: *mut OpenFileNameW) -> i32;
-}
-
 /// Открывает системный диалог выбора папки Windows мгновенно через Win32 API.
 pub fn pick_folder_dialog(title: &str) -> Option<String> {
-    const BIF_RETURNONLYFSDIRS: u32 = 0x00000001;
-    const BIF_NEWDIALOGSTYLE: u32 = 0x00000040;
-
-    let title_wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
-    let mut display_name = [0u16; 260];
-
-    unsafe {
-        let _ = CoInitializeEx(std::ptr::null_mut(), 2);
-        let bi = BrowseInfoW {
-            hwnd_owner: std::ptr::null_mut(),
-            pidl_root: std::ptr::null(),
-            psz_display_name: display_name.as_mut_ptr(),
-            lpsz_title: title_wide.as_ptr(),
-            ul_flags: BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE,
-            lpfn: std::ptr::null(),
-            lparam: 0,
-            i_image: 0,
-        };
-        let pidl = SHBrowseForFolderW(&bi);
-        if !pidl.is_null() {
-            let mut path_buf = [0u16; 1024];
-            let ok = SHGetPathFromIDListW(pidl, path_buf.as_mut_ptr());
-            CoTaskMemFree(pidl);
-            CoUninitialize();
-            if ok != 0 {
-                let len = path_buf.iter().position(|&c| c == 0).unwrap_or(path_buf.len());
-                let path = String::from_utf16_lossy(&path_buf[..len]).trim().to_string();
-                if !path.is_empty() {
-                    return Some(path);
-                }
-            }
-            return None;
-        }
-        CoUninitialize();
-    }
-    None
+    crate::windows_dialogs::pick_folder_dialog(title)
 }
 
 /// Открывает системный диалог выбора файла Windows мгновенно через Win32 API.
 pub fn pick_file_dialog(title: &str, filter: &str) -> Option<String> {
-    let title_wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
-    let mut filter_wide: Vec<u16> = Vec::new();
-    for part in filter.split('|') {
-        filter_wide.extend(part.encode_utf16());
-        filter_wide.push(0);
-    }
-    filter_wide.push(0);
-
-    let mut file_buf = [0u16; 1024];
-    const OFN_FILEMUSTEXIST: u32 = 0x00001000;
-    const OFN_PATHMUSTEXIST: u32 = 0x00000800;
-
-    unsafe {
-        let mut ofn: OpenFileNameW = std::mem::zeroed();
-        ofn.l_struct_size = std::mem::size_of::<OpenFileNameW>() as u32;
-        ofn.lpsz_title = title_wide.as_ptr();
-        ofn.lpstr_filter = filter_wide.as_ptr();
-        ofn.lpstr_file = file_buf.as_mut_ptr();
-        ofn.n_max_file = file_buf.len() as u32;
-        ofn.flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
-
-        if GetOpenFileNameW(&mut ofn) != 0 {
-            let len = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
-            let path = String::from_utf16_lossy(&file_buf[..len]).trim().to_string();
-            if !path.is_empty() {
-                return Some(path);
-            }
-        }
-    }
-    None
+    crate::windows_dialogs::pick_file_dialog(title, filter)
 }
 
 /// Открывает папку в Проводнике Windows (без консольного окна).

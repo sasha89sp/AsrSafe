@@ -6,15 +6,37 @@ use slint::ComponentHandle;
 use uuid::Uuid;
 
 use asrsafe_core::{
-    BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute, PortablePath,
-    UsbFallbackRule,
+    BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute, PackMode,
+    PortablePath, UsbFallbackRule,
 };
 
-use crate::crud_bridge::{
-    cloud_kind_label, pack_mode_from_idx, pack_mode_to_idx, refresh_crud_views, CrudSelectionState,
-};
+use crate::crud_bridge::{cloud_kind_label, refresh_crud_views, CrudSelectionState};
 use crate::workers::AppContext;
 use crate::MainWindow;
+
+pub(crate) fn pack_mode_from_idx(idx: i32) -> PackMode {
+    match idx {
+        0 => PackMode::Direct,
+        1 => PackMode::EncryptSingle,
+        _ => PackMode::EncryptAndSplit,
+    }
+}
+
+pub(crate) fn pack_mode_to_idx(mode: PackMode) -> i32 {
+    match mode {
+        PackMode::Direct => 0,
+        PackMode::EncryptSingle => 1,
+        PackMode::EncryptAndSplit => 2,
+    }
+}
+
+pub(crate) fn pack_label(mode: PackMode, split_mb: u32) -> String {
+    match mode {
+        PackMode::Direct => "Direct".to_string(),
+        PackMode::EncryptSingle => "AES Single".to_string(),
+        PackMode::EncryptAndSplit => format!("Split {split_mb}МБ"),
+    }
+}
 
 fn update_target_cloud_label(ui: &MainWindow, ctx: &Arc<AppContext>, target_id: Option<Uuid>) {
     let label = ctx
@@ -137,7 +159,7 @@ pub fn bind_task_modal_callbacks(
             let s_task = Arc::clone(&s);
             runtime.spawn(async move {
                 let picked = tokio::task::spawn_blocking(|| {
-                    asrsafe_platform::pick_folder_dialog("Выберите целевую папку или USB для бэкапа")
+                    asrsafe_platform::pick_folder_dialog("Выберите папку или USB для бэкапа")
                 })
                 .await
                 .ok()

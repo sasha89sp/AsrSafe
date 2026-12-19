@@ -25,12 +25,12 @@ use asrsafe_infra::archiver::{
 use asrsafe_infra::cloud::CloudTransport;
 use asrsafe_infra::db::lock::{CloudLockFile, DEFAULT_LOCK_TIMEOUT_SECS, LOCK_FILE_NAME};
 use asrsafe_infra::full_backup::check_free_disk_space;
-use asrsafe_infra::usb::{verify_usb_marker, write_verified_to_usb};
+use asrsafe_infra::usb::write_verified_to_usb;
 use asrsafe_infra::CachedIndexRow;
 
 use crate::cloud_actions::build_cloud_transport;
 use crate::pipeline_ops::{
-    pace_bandwidth, sanitize_path_segment, upload_with_retry, wait_delayed_start,
+    pace_bandwidth, resolve_usb_target_dir, upload_with_retry, wait_delayed_start,
     wait_if_paused_or_game, PipelineWakeGuard,
 };
 use crate::pipeline_ui::{
@@ -251,21 +251,13 @@ pub fn spawn_backup_pipeline(
             }
         }
 
-        let safe_folder = sanitize_path_segment(&task.name);
-        let usb_target_dir = if let Some(c) = cloud.as_ref().filter(|c| c.kind == CloudProviderKind::LocalUsb) {
-            let p = PathBuf::from(&c.root_folder);
-            if p.is_dir() || std::fs::create_dir_all(&p).is_ok() {
-                Some(p)
-            } else {
-                None
+        let usb_target_dir = match resolve_usb_target_dir(&task, cloud.as_ref(), &usb_devices) {
+            Ok(dir) => dir,
+            Err(err) => {
+                push_mini_log(&weak, &mut mini_log, format!("[ERR] {err}"));
+                push_running_state(&weak, false, false);
+                return;
             }
-        } else {
-            usb_devices.first().and_then(|u| {
-                let matcher = task.usb_matcher.clone().unwrap_or_default();
-                let mount = PathBuf::from(&u.mount_path);
-                verify_usb_marker(&mount, &matcher).ok()?;
-                Some(mount.join("AsrSafe").join(&safe_folder))
-            })
         };
 
         // Слот 2: фоновый загрузчик через ограниченный канал (упаковка N+1 идёт параллельно с N)
@@ -289,13 +281,24 @@ pub fn spawn_backup_pipeline(
             let mut log_buf = VecDeque::with_capacity(10);
             while let Some(job) = rx.recv().await {
                 let slot_start = Instant::now();
+                let mut usb_ok = false;
                 if let Some(usb_dir) = up_usb_dir.as_ref() {
-                    let _ = write_verified_to_usb(
+                    match write_verified_to_usb(
                         &job.out_zip,
                         usb_dir,
                         &job.batch.archive_name,
                         &job.archive_sha256,
-                    );
+                    ) {
+                        Ok(()) => usb_ok = true,
+                        Err(err) if up_transport.is_none() => {
+                            push_mini_log(&up_weak, &mut log_buf, format!("[ERR] USB: {err}"));
+                            out.completed = false;
+                            break;
+                        }
+                        Err(err) => {
+                            push_mini_log(&up_weak, &mut log_buf, format!("[WARN] USB: {err}"));
+                        }
+                    }
                 }
                 if let Some(transport) = up_transport.as_ref() {
                     let remote_file = format!("{up_root}/{}", job.batch.archive_name);
@@ -313,6 +316,8 @@ pub fn spawn_backup_pipeline(
                         effective_limit,
                     )
                     .await;
+                } else if usb_ok {
+                    let _ = tokio::fs::remove_file(&job.out_zip).await;
                 } else {
                     let dst = up_run_dir.join(&job.batch.archive_name);
                     let _ = tokio::fs::rename(&job.out_zip, dst).await;

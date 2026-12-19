@@ -5,6 +5,9 @@
 pub mod common;
 
 #[cfg(target_os = "windows")]
+mod windows_dialogs;
+
+#[cfg(target_os = "windows")]
 mod windows_tray;
 
 #[cfg(target_os = "windows")]

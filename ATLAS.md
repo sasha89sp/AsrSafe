@@ -99,7 +99,8 @@
 │   └── src/
 │       ├── lib.rs
 │       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, TrayAction/Handle
-│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB, диалоги папок/файлов
+│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB
+│       ├── windows_dialogs.rs      # Нативные Win32 C API диалоги папок/файлов (SHBrowseForFolderW, GetOpenFileNameW)
 │       ├── windows_tray.rs         # Нативный трей Windows (Shell_NotifyIconW + меню)
 │       ├── windows/
 │       │   └── mtp.rs              # Нативный WPD/MTP read-only BackupSource (COM API)
@@ -118,13 +119,13 @@
 │       ├── backup_helpers.rs       # Список WebDAV, обновление меток UI и сохранение настроек/read-only
 │       ├── cloud_actions.rs        # Сборка CloudTransport и живая очистка корзины TeraBox
 │       ├── crud_bridge.rs          # Живой CRUD облаков (VecModel) и создание/открытие vault.enc
-│       ├── explorer_actions.rs     # Листинг облака/локального LastRun, mkdir, поиск index.zip, safe restore
+│       ├── explorer_actions.rs     # Листинг облака/локального USB/LastRun, mkdir, поиск index.zip, safe restore
 │       ├── network_bridge.rs       # Памятка паролей, Wake Lock, автозапуск, прокси, AmneziaWG
 │       ├── phone_adb_actions.rs    # Оркестрация режима «Максимум (ADB / Wi-Fi ADB / Root)»
 │       ├── phone_backup.rs         # Оркестрация бэкапа Android (MTP и маршрутизация ADB)
 │       ├── phone_lan_actions.rs    # Wi-Fi LAN приёмник (Windows) и Android On-Device отправка
 │       ├── pipeline.rs             # Параллельный 2-слотовый конвейер очереди (докачка, .asrbox.lock)
-│       ├── pipeline_ops.rs         # Санитизация USB, WakeGuard, игры, отложенный старт, retry, лимит
+│       ├── pipeline_ops.rs         # Целевой путь USB/папки, санитизация, WakeGuard, игры, retry, лимит
 │       ├── pipeline_ui.rs          # Обновление UI очереди (2 слота, ETA, буфер, мини-лог, питание)
 │       ├── settings_bridge.rs      # Загрузка/сохранение настроек Windows, rev #N, .asrbox.lock, .conf
 │       ├── task_crud.rs            # Модальный CRUD задач, нативный выбор исходной папки и целевого USB

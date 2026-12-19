@@ -86,7 +86,7 @@ export component CloudEditModal inherits Rectangle {
                             : (root.kind-idx == 2 ? "Google Drive"
                             : (root.kind-idx == 3 ? "Dropbox" : "Local USB")));
                         soft: true;
-                        clicked => { root.cycle-kind(); }
+                        clicked => { root.show-terabox-help = false; root.cycle-kind(); }
                     }
                 }
             }
@@ -167,12 +167,12 @@ export component CloudEditModal inherits Rectangle {
                 border-radius: 8px; background: Theme.bg-hover; border-width: 1px; border-color: Theme.border; padding: 10px;
                 VerticalLayout {
                     spacing: 3px;
-                    Text { text: "Инструкция: как скопировать Cookie ndus из браузера"; color: Theme.accent; font-size: 11px; font-weight: 700; }
-                    Text { text: "1. Войдите на terabox.com / 1024terabox.com в браузере (Chrome / Edge / Firefox).\n2. Нажмите F12 на странице → вкладка Application (или Хранилище).\n3. В меню слева: Cookies → https://www.terabox.com.\n4. Дважды кликните по значению ndus, скопируйте и вставьте в поле выше."; color: Theme.text-main; font-size: 10px; }
+                    Text { text: "Инструкция: как скопировать Cookie ndus из браузера"; color: Theme.accent; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+                    Text { text: "1. Войдите на terabox.com / 1024terabox.com в браузере (Chrome / Edge / Firefox).\n2. Нажмите F12 на странице → вкладка Application (или Хранилище).\n3. В меню слева: Cookies → https://www.terabox.com.\n4. Дважды кликните по значению ndus, скопируйте и вставьте в поле выше."; color: Theme.text-main; font-size: 10px; wrap: word-wrap; }
                 }
             }
 
-            HorizontalLayout {
+            if root.kind-idx != 4 : HorizontalLayout {
                 spacing: 8px;
                 alignment: space-between;
                 VerticalLayout {
@@ -455,17 +455,17 @@ export component StorageHelpModal inherits Rectangle {
                     VerticalLayout {
                         spacing: 2px;
                         Text { text: "1. TeraBox (1024 ГБ бесплатно):"; color: Theme.accent; font-size: 11px; font-weight: 700; }
-                        Text { text: "• Войдите на terabox.com в браузере → нажмите F12.\n• Вкладка Application (или Хранилище) → Cookies → https://www.terabox.com.\n• Скопируйте значение cookie ndus и вставьте в поле секрета."; color: Theme.text-main; font-size: 10px; }
+                        Text { text: "• Войдите на terabox.com в браузере → нажмите F12.\n• Вкладка Application (или Хранилище) → Cookies → https://www.terabox.com.\n• Скопируйте значение cookie ndus и вставьте в поле секрета."; color: Theme.text-main; font-size: 10px; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         spacing: 2px;
                         Text { text: "2. WebDAV (Яндекс.Диск, Nextcloud, Mail.ru):"; color: Theme.accent; font-size: 11px; font-weight: 700; }
-                        Text { text: "• Яндекс: https://webdav.yandex.ru, логин и Пароль приложения.\n• Nextcloud: https://cloud.example.com/remote.php/dav/files/user/."; color: Theme.text-main; font-size: 10px; }
+                        Text { text: "• Яндекс: https://webdav.yandex.ru, логин и Пароль приложения.\n• Nextcloud: https://cloud.example.com/remote.php/dav/files/user/."; color: Theme.text-main; font-size: 10px; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         spacing: 2px;
                         Text { text: "3. Локальная папка или USB-накопитель:"; color: Theme.accent; font-size: 11px; font-weight: 700; }
-                        Text { text: "• Нажмите «Обзор…» в задаче или «+ Папка / USB» и укажите любую папку.\n• При смене буквы диска AsrSafe найдёт флешку по маркеру .asrbox_target."; color: Theme.text-main; font-size: 10px; }
+                        Text { text: "• Нажмите «Обзор…» в задаче или «+ Папка / USB» и укажите любую папку.\n• При смене буквы диска AsrSafe найдёт флешку по маркеру .asrbox_target."; color: Theme.text-main; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }

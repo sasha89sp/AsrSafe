@@ -2,14 +2,17 @@
 //! санитизация имени папки USB, RAII-гарда `Wake Lock`, пауза при играх,
 //! отложенный старт, retry/backoff загрузки в облако и ограничение скорости.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use slint::Weak;
 
+use asrsafe_core::{BackupTask, CloudAccount, CloudProviderKind};
 use asrsafe_infra::cloud::CloudTransport;
+use asrsafe_infra::usb::verify_usb_marker;
+use asrsafe_platform::UsbDeviceInfo;
 
 use crate::pipeline_ui::{push_queue_ui, push_running_state, QueueUiPayload};
 use crate::MainWindow;
@@ -57,6 +60,29 @@ pub fn sanitize_path_segment(name: &str) -> String {
     } else {
         trimmed.to_string()
     }
+}
+
+/// Определяет локальную папку или USB-накопитель для записи архивов.
+pub fn resolve_usb_target_dir(
+    task: &BackupTask,
+    cloud: Option<&CloudAccount>,
+    usb_devices: &[UsbDeviceInfo],
+) -> Result<Option<PathBuf>, String> {
+    if let Some(c) = cloud.filter(|c| c.kind == CloudProviderKind::LocalUsb) {
+        let raw = c.root_folder.trim();
+        let p = PathBuf::from(raw);
+        if raw.is_empty() || (!p.is_dir() && std::fs::create_dir_all(&p).is_err()) {
+            return Err(format!("Целевая папка недоступна: {raw}"));
+        }
+        return Ok(Some(p));
+    }
+    let safe_folder = sanitize_path_segment(&task.name);
+    Ok(usb_devices.first().and_then(|u| {
+        let matcher = task.usb_matcher.clone().unwrap_or_default();
+        let mount = PathBuf::from(&u.mount_path);
+        verify_usb_marker(&mount, &matcher).ok()?;
+        Some(mount.join("AsrSafe").join(&safe_folder))
+    }))
 }
 
 /// Ожидает отложенный старт с возможностью мгновенной отмены.
