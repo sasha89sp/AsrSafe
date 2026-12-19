@@ -4,6 +4,7 @@
 import { Theme } from "theme.slint";
 import { Strings } from "strings.slint";
 import {
+    BookIcon,
     CloudIcon,
     FolderIcon,
     LockBlockLogo,
@@ -122,6 +123,7 @@ component BottomNavBtn inherits Rectangle {
             if root.icon-idx == 2 : FolderIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 3 : PulseIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 4 : SettingsIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 5 : BookIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
         }
         Text {
             text: root.label;
@@ -150,6 +152,7 @@ export component MobileBottomNav inherits Rectangle {
         BottomNavBtn { icon-idx: 2; label: "Облако"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
         BottomNavBtn { icon-idx: 3; label: "Диагн."; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
         BottomNavBtn { icon-idx: 4; label: "ОС"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
+        BottomNavBtn { icon-idx: 5; label: "Справка"; active: root.active-tab == 5; clicked => { root.active-tab = 5; } }
     }
 }
 
@@ -181,6 +184,7 @@ component DrawerRow inherits Rectangle {
             if root.icon-idx == 2 : FolderIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 3 : PulseIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 4 : SettingsIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 5 : BookIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
         }
         Text {
             text: root.label;
@@ -246,6 +250,7 @@ export component MobileDrawerOverlay inherits Rectangle {
             DrawerRow { icon-idx: 2; label: Strings.tab-explorer; active: root.active-tab == 2; clicked => { root.active-tab = 2; root.open = false; } }
             DrawerRow { icon-idx: 3; label: Strings.tab-diag; active: root.active-tab == 3; clicked => { root.active-tab = 3; root.open = false; } }
             DrawerRow { icon-idx: 4; label: Strings.tab-platform; active: root.active-tab == 4; clicked => { root.active-tab = 4; root.open = false; } }
+            DrawerRow { icon-idx: 5; label: Strings.tab-about; active: root.active-tab == 5; clicked => { root.active-tab = 5; root.open = false; } }
 
             Rectangle { vertical-stretch: 1; }
 

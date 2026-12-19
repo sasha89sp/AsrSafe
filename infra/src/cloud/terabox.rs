@@ -2,8 +2,10 @@
 //! - Cookie `ndus`, автоопределение зеркала `base_host`, автоизвлечение `jsToken` из `/main`.
 //! - Эндпоинты `/api/quota`, `/api/list`, `/api/create`, `/api/filemetas?dlink=1`,
 //!   `/api/filemanager?opera=delete`, `/api/recycle/clear` (очистка 10-дневной корзины).
-//! - Лимит 4 ГБ и 3-этапная загрузка: `locateupload` → `precreate` → `superfile2` → `create`.
+//! - Лимит 4 ГБ и порядок загрузки:
+//!   `precreate` → `locateupload(uploadid)` → `superfile2` → `create`.
 
+use std::io::SeekFrom;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,6 +36,26 @@ pub struct TeraBoxTransport {
     session: Arc<Mutex<TeraBoxSession>>,
 }
 
+async fn read_chunk_full(file: &mut tokio::fs::File, buf: &mut [u8]) -> Result<usize, CloudError> {
+    let mut offset = 0;
+    while offset < buf.len() {
+        let n = file.read(&mut buf[offset..]).await?;
+        if n == 0 {
+            break;
+        }
+        offset += n;
+    }
+    Ok(offset)
+}
+
+fn clean_host_url(raw: &str) -> String {
+    raw.trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/')
+        .to_string()
+}
+
 impl TeraBoxTransport {
     pub fn new(
         ndus_cookie: impl Into<String>,
@@ -51,12 +73,7 @@ impl TeraBoxTransport {
             crate::network::build_http_client(Duration::from_secs(180), Some(USER_AGENT), proxy)?;
 
         let host = base_host
-            .map(|h| {
-                h.trim()
-                    .trim_start_matches("https://")
-                    .trim_end_matches('/')
-                    .to_string()
-            })
+            .map(clean_host_url)
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| TERABOX_DEFAULT_HOST.to_string());
 
@@ -140,7 +157,7 @@ impl TeraBoxTransport {
         let mut md5s = Vec::new();
         let mut buf = vec![0u8; TERABOX_CHUNK_SIZE];
         loop {
-            let n = file.read(&mut buf).await?;
+            let n = read_chunk_full(&mut file, &mut buf).await?;
             if n == 0 {
                 break;
             }
@@ -154,10 +171,14 @@ impl TeraBoxTransport {
         host: &str,
         js_token: &str,
         remote_path: &str,
+        uploadid: &str,
     ) -> Result<String, CloudError> {
+        let enc_path = urlencoding::encode(remote_path);
+        let enc_uid = urlencoding::encode(uploadid);
         let url = format!(
-            "https://{host}/rest/2.0/pcs/file?method=locateupload&app_id=250528&path={}&jsToken={js_token}",
-            urlencoding::encode(remote_path)
+            "https://{host}/rest/2.0/pcs/file?method=locateupload&app_id=250528\
+             &channel=chunlei&clienttype=0&web=1&path={enc_path}&uploadid={enc_uid}\
+             &jsToken={js_token}"
         );
         let resp: GenericErrnoResp = self
             .client
@@ -171,17 +192,20 @@ impl TeraBoxTransport {
         if resp.errno != 0 {
             return Err(map_errno_to_error(resp.errno, "locateupload"));
         }
-        let clean_host = resp.host
-            .trim()
-            .trim_start_matches("https://")
-            .trim_start_matches("http://")
-            .trim_end_matches('/')
-            .to_string();
-        Ok(if clean_host.is_empty() {
-            format!("c-jp.{host}")
-        } else {
-            clean_host
-        })
+        let from_host = clean_host_url(&resp.host);
+        if !from_host.is_empty() {
+            return Ok(from_host);
+        }
+        if let Some(first) = resp
+            .server
+            .iter()
+            .map(|s| clean_host_url(s))
+            .find(|s| !s.is_empty())
+        {
+            return Ok(first);
+        }
+        let root_domain = host.strip_prefix("www.").unwrap_or(host);
+        Ok(format!("c-jp.{root_domain}"))
     }
 }
 
@@ -190,7 +214,8 @@ impl CloudTransport for TeraBoxTransport {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
             let url = format!(
-                "https://{host}/api/quota?checkexpire=1&checkfree=1&app_id=250528&jsToken={js_token}"
+                "https://{host}/api/quota?checkexpire=1&checkfree=1\
+                 &app_id=250528&jsToken={js_token}"
             );
             let resp: QuotaResp = self
                 .client
@@ -217,9 +242,10 @@ impl CloudTransport for TeraBoxTransport {
     ) -> BoxFuture<'a, Result<Vec<RemoteEntry>, CloudError>> {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
+            let dir_enc = urlencoding::encode(remote_dir);
             let url = format!(
-                "https://{host}/api/list?app_id=250528&dir={}&num=1000&order=name&jsToken={js_token}",
-                urlencoding::encode(remote_dir)
+                "https://{host}/api/list?app_id=250528&dir={dir_enc}\
+                 &num=1000&order=name&jsToken={js_token}"
             );
             let resp: ListResp = self
                 .client
@@ -285,11 +311,8 @@ impl CloudTransport for TeraBoxTransport {
             let block_list_json =
                 serde_json::to_string(&block_md5s).map_err(|e| CloudError::Parse(e.to_string()))?;
 
-            let upload_host = self
-                .locate_upload_host(&host, &js_token, remote_path)
-                .await?;
-
-            let pre_url = format!("https://{host}/api/precreate?app_id=250528&jsToken={js_token}");
+            let pre_url =
+                format!("https://{host}/api/precreate?app_id=250528&jsToken={js_token}");
             let pre_body = format!(
                 "path={}&size={total_size}&isdir=0&autoinit=1&rtype=1&block_list={}",
                 urlencoding::encode(remote_path),
@@ -310,29 +333,42 @@ impl CloudTransport for TeraBoxTransport {
             if pre.errno != 0 {
                 return Err(map_errno_to_error(pre.errno, "precreate"));
             }
+            if pre.return_type == 2 && pre.uploadid.is_empty() {
+                return Ok(());
+            }
+            if pre.uploadid.is_empty() {
+                return Err(CloudError::Parse(
+                    "TeraBox precreate вернул пустой uploadid".to_string(),
+                ));
+            }
+
+            let upload_host = self
+                .locate_upload_host(&host, &js_token, remote_path, &pre.uploadid)
+                .await?;
 
             let mut file = tokio::fs::File::open(local_path).await?;
             let mut buf = vec![0u8; TERABOX_CHUNK_SIZE];
+            let enc_path = urlencoding::encode(remote_path);
+            let enc_uid = urlencoding::encode(&pre.uploadid);
             for (partseq, expected_md5) in block_md5s.iter().enumerate() {
-                file.seek(std::io::SeekFrom::Start(
-                    (partseq * TERABOX_CHUNK_SIZE) as u64,
-                ))
-                .await?;
-                let n = file.read(&mut buf).await?;
+                let offset = (partseq * TERABOX_CHUNK_SIZE) as u64;
+                file.seek(SeekFrom::Start(offset)).await?;
+                let n = read_chunk_full(&mut file, &mut buf).await?;
                 let chunk = &buf[..n];
                 if &hex::encode(Md5::digest(chunk)) != expected_md5 {
                     return Err(CloudError::Parse(format!("MD5 чанка #{partseq} не совпал")));
                 }
                 let boundary = format!("----AsrSafeTB{partseq}");
                 let up_url = format!(
-                    "https://{upload_host}/rest/2.0/pcs/superfile2?method=upload&app_id=250528&type=tmpfile&path={}&uploadid={}&partseq={partseq}",
-                    urlencoding::encode(remote_path),
-                    urlencoding::encode(&pre.uploadid)
+                    "https://{upload_host}/rest/2.0/pcs/superfile2?method=upload\
+                     &app_id=250528&channel=chunlei&clienttype=0&web=1&type=tmpfile\
+                     &path={enc_path}&uploadid={enc_uid}&partseq={partseq}"
                 );
-                let status = self
+                let resp = self
                     .client
                     .post(&up_url)
                     .header("Cookie", self.cookie_header())
+                    .header("Origin", format!("https://{host}"))
                     .header("Referer", format!("https://{host}/main"))
                     .header(
                         "Content-Type",
@@ -340,17 +376,22 @@ impl CloudTransport for TeraBoxTransport {
                     )
                     .body(build_multipart_chunk(&boundary, chunk))
                     .send()
-                    .await?
-                    .status();
+                    .await?;
+                let status = resp.status();
                 if !status.is_success() {
+                    let body_txt = resp.text().await.unwrap_or_default();
+                    let snippet: String = body_txt.chars().take(180).collect();
                     return Err(CloudError::Api {
                         status: status.as_u16(),
-                        message: format!("Ошибка superfile2 на чанке #{partseq}"),
+                        message: format!(
+                            "Ошибка superfile2 на чанке #{partseq} ({upload_host}): {snippet}"
+                        ),
                     });
                 }
             }
 
-            let create_url = format!("https://{host}/api/create?app_id=250528&jsToken={js_token}");
+            let create_url =
+                format!("https://{host}/api/create?app_id=250528&jsToken={js_token}");
             let create_body = format!(
                 "path={}&size={total_size}&isdir=0&rtype=1&uploadid={}&block_list={}",
                 urlencoding::encode(remote_path),
@@ -432,10 +473,12 @@ impl CloudTransport for TeraBoxTransport {
         Box::pin(async move {
             let (host, js_token) = self.ensure_session().await?;
             let filelist = json!([remote_path]).to_string();
+            let fl_enc = urlencoding::encode(&filelist);
             let url = format!(
-                "https://{host}/api/filemanager?opera=delete&async=0&onnest=fail&app_id=250528&jsToken={js_token}"
+                "https://{host}/api/filemanager?opera=delete&async=0\
+                 &onnest=fail&app_id=250528&jsToken={js_token}"
             );
-            let body = format!("filelist={}", urlencoding::encode(&filelist));
+            let body = format!("filelist={fl_enc}");
             let resp: GenericErrnoResp = self
                 .client
                 .post(&url)

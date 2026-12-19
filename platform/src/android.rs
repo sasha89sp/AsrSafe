@@ -194,3 +194,8 @@ pub fn request_android_permissions() -> Result<(), String> {
         .map_err(|e| format!("Не удалось запросить разрешения Android: {e}"))?;
     Ok(())
 }
+
+/// Буфер обмена из NativeActivity недоступен напрямую: отчёт сохраняется в logs/.
+pub fn copy_text_to_clipboard(_text: &str) -> Result<(), String> {
+    Err("На Android отчёт сохранён в UserData/logs/qa_report_latest.md".to_string())
+}

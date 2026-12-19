@@ -46,6 +46,11 @@ jobs:
       - id: meta
         shell: bash
         run: |
+          for f in CHANGELOG.md SPEC.md docs/USER_GUIDE.md docs/QA_CHECKLIST.json; do
+            test -f "$f" || { echo "Missing required doc/QA file: $f" >&2; exit 1; }
+          done
+          python3 -c 'import json; json.load(open("docs/QA_CHECKLIST.json", encoding="utf-8"))'
+
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed -E 's/version = "([^"]+)"/\1/')
           if [ -z "$VERSION" ]; then
             echo "Cannot read workspace version from Cargo.toml" >&2
@@ -368,11 +373,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK and cargo-ndk
+      - name: Install Android SDK, NDK and cargo-ndk
+        shell: bash
         run: |
-          sdkmanager "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           cargo install cargo-ndk --locked
 
       - name: Build Rust cdylib into jniLibs

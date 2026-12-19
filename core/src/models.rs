@@ -187,6 +187,8 @@ pub struct AppSettings {
     pub last_known_app_version: Option<String>,
     #[serde(default)]
     pub read_only_mode: bool,
+    #[serde(default)]
+    pub extra: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for AppSettings {
@@ -218,6 +220,7 @@ impl Default for AppSettings {
             backup_webdav_cloud_id: None,
             last_known_app_version: None,
             read_only_mode: false,
+            extra: std::collections::BTreeMap::new(),
         }
     }
 }

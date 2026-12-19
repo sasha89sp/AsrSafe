@@ -18,6 +18,7 @@ mod phone_lan_actions;
 mod pipeline;
 mod pipeline_ops;
 mod pipeline_ui;
+mod qa_bridge;
 mod settings_bridge;
 mod task_crud;
 mod ui_bridge;

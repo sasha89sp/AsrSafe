@@ -22,13 +22,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify required root files and brand icons
         run: |
-          for f in AGENTS.md SPEC.md ARCHITECTURE.md ATLAS.md DECISIONS.md HANDOFF.yaml BUGS.md CHANGELOG.md; do
-            test -f "$f" || { echo "Missing required root file: $f"; exit 1; }
+          for f in AGENTS.md SPEC.md ARCHITECTURE.md ATLAS.md DECISIONS.md HANDOFF.yaml BUGS.md CHANGELOG.md docs/USER_GUIDE.md docs/QA_CHECKLIST.json; do
+            test -f "$f" || { echo "Missing required file: $f"; exit 1; }
           done
+          python3 -c 'import json; json.load(open("docs/QA_CHECKLIST.json", encoding="utf-8"))'
           test -f assets/icons/asrsafe.svg || { echo "Missing brand SVG icon"; exit 1; }
           test -f assets/icons/asrsafe.ico || { echo "Missing Windows .ico icon"; exit 1; }
           test -f assets/icons/android/ic_launcher.xml || { echo "Missing Android adaptive icon"; exit 1; }
-          echo "All mandatory root files and brand icons are present."
+          echo "All mandatory root files, docs/QA files and brand icons are present."
 
   linux-checks:
     name: Format, Clippy & Nextest (Linux)
@@ -130,12 +131,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK and cargo-ndk
+      - name: Install Android SDK, NDK and cargo-ndk
+        shell: bash
         run: |
-          sdkmanager "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           cargo install cargo-ndk --locked
 
       - name: Build Rust cdylib (libasrsafe_app.so) into jniLibs

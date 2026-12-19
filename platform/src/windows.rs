@@ -372,3 +372,8 @@ pub fn request_apk_install(_apk_path: &std::path::Path) -> Result<(), String> {
 pub fn request_android_permissions() -> Result<(), String> {
     Err("Запрос прав Android доступен только на Android".to_string())
 }
+
+/// Копирует текст в системный буфер обмена Windows.
+pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
+    crate::windows_dialogs::copy_text_to_clipboard(text)
+}

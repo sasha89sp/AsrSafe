@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { Strings } from "strings.slint";
 import {
+    BookIcon,
     CloudIcon,
     FolderIcon,
     LockBlockLogo,
@@ -43,6 +44,7 @@ component NavItem inherits Rectangle {
             if root.icon-idx == 2 : FolderIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 3 : PulseIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
             if root.icon-idx == 4 : SettingsIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 5 : BookIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
         }
         if !root.icons-only : Text {
             text: root.label;
@@ -142,6 +144,7 @@ export component SidebarPanel inherits Rectangle {
         NavItem { icon-idx: 2; label: Strings.tab-explorer; active: root.active-tab == 2; icons-only: root.icons-only; clicked => { root.active-tab = 2; } }
         NavItem { icon-idx: 3; label: Strings.tab-diag; active: root.active-tab == 3; icons-only: root.icons-only; clicked => { root.active-tab = 3; } }
         NavItem { icon-idx: 4; label: Strings.tab-platform; active: root.active-tab == 4; icons-only: root.icons-only; clicked => { root.active-tab = 4; } }
+        NavItem { icon-idx: 5; label: Strings.tab-about; active: root.active-tab == 5; icons-only: root.icons-only; clicked => { root.active-tab = 5; } }
 
         Rectangle { vertical-stretch: 1; }
 

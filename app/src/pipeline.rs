@@ -34,8 +34,8 @@ use crate::pipeline_ops::{
     wait_if_paused_or_game, PipelineWakeGuard,
 };
 use crate::pipeline_ui::{
-    finish_with_optional_power, format_eta, push_mini_log, push_queue_ui, push_running_state,
-    push_toast, QueueUiPayload,
+    finish_with_optional_power, format_eta, push_mini_log, push_queue_started, push_queue_stopped,
+    push_queue_ui, push_running_state, push_toast, QueueUiPayload,
 };
 use crate::workers::AppContext;
 use crate::MainWindow;
@@ -115,12 +115,9 @@ pub fn spawn_backup_pipeline(
         let effective_limit = task.upload_limit_mb_s.or(settings.upload_limit_mb_s);
 
         if !wait_delayed_start(&weak, &ctx.cancel_flag, settings.delayed_start_minutes).await {
-            push_mini_log(
-                &weak,
-                &mut mini_log,
-                "[WARN] Отложенный старт отменён".into(),
-            );
-            push_running_state(&weak, false, false);
+            let msg = "Отложенный старт отменён".to_string();
+            push_mini_log(&weak, &mut mini_log, format!("[WARN] {msg}"));
+            push_queue_stopped(&weak, msg, "Отменено");
             return;
         }
 
@@ -138,18 +135,16 @@ pub fn spawn_backup_pipeline(
         let source_path = match task.source.resolve(&env) {
             ResolvedPathStatus::Resolved(p) => PathBuf::from(p),
             ResolvedPathStatus::MissingAnchor { display } => {
-                push_mini_log(&weak, &mut mini_log, format!("[ERR] Нет якоря: {display}"));
-                push_running_state(&weak, false, false);
+                let msg = format!("Нет якоря: {display}");
+                push_mini_log(&weak, &mut mini_log, format!("[ERR] {msg}"));
+                push_queue_stopped(&weak, msg, "Ошибка пути");
                 return;
             }
         };
         if !source_path.is_dir() {
-            push_mini_log(
-                &weak,
-                &mut mini_log,
-                format!("[ERR] Нет папки: {}", source_path.display()),
-            );
-            push_running_state(&weak, false, false);
+            let msg = format!("Нет папки: {}", source_path.display());
+            push_mini_log(&weak, &mut mini_log, format!("[ERR] {msg}"));
+            push_queue_stopped(&weak, msg, "Ошибка пути");
             return;
         }
 
@@ -158,6 +153,7 @@ pub fn spawn_backup_pipeline(
             &mut mini_log,
             format!("[OK] Старт задачи «{}»", task.name),
         );
+        push_queue_started(&weak, &task.name, 0);
         let excludes = ExcludeRules::new(&task.excludes);
         let scan_root = source_path.clone();
         let files = tokio::task::spawn_blocking(move || scan_directory(&scan_root, &excludes))
@@ -193,9 +189,10 @@ pub fn spawn_backup_pipeline(
         let batches = plan_batches(&files, task.pack_mode, task.split_size_mb, false);
         if batches.is_empty() {
             push_mini_log(&weak, &mut mini_log, "[OK] Каталог пуст".into());
-            push_running_state(&weak, false, false);
+            push_queue_stopped(&weak, "Каталог пуст — нечего архивировать".into(), "Свободен");
             return;
         }
+        push_queue_started(&weak, &task.name, batches.len());
 
         let total = batches.len();
         let start_idx = checkpoint
@@ -255,7 +252,7 @@ pub fn spawn_backup_pipeline(
             Ok(dir) => dir,
             Err(err) => {
                 push_mini_log(&weak, &mut mini_log, format!("[ERR] {err}"));
-                push_running_state(&weak, false, false);
+                push_queue_stopped(&weak, err, "Ошибка");
                 return;
             }
         };
@@ -477,7 +474,12 @@ pub fn spawn_backup_pipeline(
                 finish_with_optional_power(&weak, &task, post_action_idx, total, &mut mini_log);
             }
         } else {
-            push_running_state(&weak, false, false);
+            let reason = if ctx.cancel_flag.load(Ordering::SeqCst) {
+                "Очередь остановлена пользователем"
+            } else {
+                "Очередь остановлена с ошибкой (подробности в мини-логе)"
+            };
+            push_queue_stopped(&weak, reason.into(), "Остановлено");
         }
 
         // Гарантированное снятие .asrbox.lock при любом исходе (успех / отмена / ошибка)

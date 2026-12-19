@@ -136,3 +136,56 @@ pub fn pick_file_dialog(title: &str, filter: &str) -> Option<String> {
     }
     None
 }
+
+#[link(name = "user32")]
+extern "system" {
+    fn OpenClipboard(hwnd_new_owner: *mut std::ffi::c_void) -> i32;
+    fn EmptyClipboard() -> i32;
+    fn SetClipboardData(u_format: u32, h_mem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+    fn CloseClipboard() -> i32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalAlloc(u_flags: u32, dw_bytes: usize) -> *mut std::ffi::c_void;
+    fn GlobalLock(h_mem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+    fn GlobalUnlock(h_mem: *mut std::ffi::c_void) -> i32;
+    fn GlobalFree(h_mem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+}
+
+/// Копирует UTF-8 текст в буфер обмена Windows (CF_UNICODETEXT) с CRLF.
+pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
+    const GMEM_MOVEABLE: u32 = 0x0002;
+    const CF_UNICODETEXT: u32 = 13;
+
+    let normalized = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    let wide: Vec<u16> = normalized.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = wide.len() * std::mem::size_of::<u16>();
+
+    unsafe {
+        let hmem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if hmem.is_null() {
+            return Err("Не удалось выделить память буфера обмена".to_string());
+        }
+        let dst = GlobalLock(hmem) as *mut u16;
+        if dst.is_null() {
+            GlobalFree(hmem);
+            return Err("Не удалось заблокировать память буфера обмена".to_string());
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), dst, wide.len());
+        GlobalUnlock(hmem);
+
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            GlobalFree(hmem);
+            return Err("Буфер обмена занят другим окном".to_string());
+        }
+        EmptyClipboard();
+        let res = SetClipboardData(CF_UNICODETEXT, hmem);
+        CloseClipboard();
+        if res.is_null() {
+            GlobalFree(hmem);
+            return Err("Не удалось записать текст в буфер обмена".to_string());
+        }
+    }
+    Ok(())
+}

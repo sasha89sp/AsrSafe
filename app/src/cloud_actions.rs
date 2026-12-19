@@ -209,6 +209,30 @@ pub async fn test_cloud_connection(
     }
 }
 
+pub fn resolve_modal_test_creds(
+    ctx: &AppContext,
+    cloud_id: Option<uuid::Uuid>,
+    mut user: String,
+    mut secret: String,
+) -> (String, String) {
+    if let (Some(id), Ok(vg)) = (cloud_id, ctx.vault.lock()) {
+        if secret.trim().is_empty() {
+            secret = vg
+                .get(&format!("cloud.{id}.secret"))
+                .or_else(|| vg.get("terabox.ndus"))
+                .unwrap_or("")
+                .to_string();
+        }
+        if user.trim().is_empty() {
+            user = vg
+                .get(&format!("cloud.{id}.user"))
+                .unwrap_or("")
+                .to_string();
+        }
+    }
+    (user, secret)
+}
+
 pub fn spawn_modal_cloud_test(
     weak: Weak<MainWindow>,
     ctx: Arc<AppContext>,
@@ -219,6 +243,7 @@ pub fn spawn_modal_cloud_test(
 ) {
     if let Some(win) = weak.upgrade() {
         win.set_cloud_is_testing(true);
+        win.set_cloud_test_ok(false);
         win.set_cloud_test_status("Проверка подключения…".into());
     }
     let runtime = Arc::clone(&ctx.runtime);
@@ -239,10 +264,12 @@ pub fn spawn_modal_cloud_test(
                 win.set_cloud_is_testing(false);
                 match result {
                     Ok(msg) => {
+                        win.set_cloud_test_ok(true);
                         win.set_cloud_test_status(format!("✓ {msg}").into());
                         win.set_toast_text(format!("✓ {msg}").into());
                     }
                     Err(err) => {
+                        win.set_cloud_test_ok(false);
                         win.set_cloud_test_status(format!("✗ {err}").into());
                         win.set_toast_text(format!("✗ {err}").into());
                     }

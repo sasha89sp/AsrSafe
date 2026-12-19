@@ -1,4 +1,3 @@
-
 import { Theme } from "theme.slint";
 import { CloudCardData, TaskCardData } from "types.slint";
 import { CloudIcon, LockIcon, UsbIcon } from "icons.slint";
@@ -66,6 +65,7 @@ export component TabSync inherits Rectangle {
     callback test-cloud-card(string);
     callback test-cloud();
     in property <bool> cloud-is-testing: false;
+    in property <bool> cloud-test-ok: false;
     in property <string> cloud-test-status: "";
     callback cycle-cloud-kind();
     callback cycle-cloud-route();
@@ -449,52 +449,31 @@ export component TabSync inherits Rectangle {
     }
 
     CloudEditModal {
-        width: root.width; height: root.height;
-        open <=> root.cloud-modal-open;
-        is-new: root.cloud-modal-is-new;
-        name-input <=> root.cloud-name-input;
-        kind-idx <=> root.cloud-kind-idx;
-        url-input <=> root.cloud-url-input;
-        user-input <=> root.cloud-user-input;
-        secret-input <=> root.cloud-secret-input;
-        route-idx <=> root.cloud-route-idx;
-        is-testing: root.cloud-is-testing;
-        test-status: root.cloud-test-status;
-        cycle-kind => { root.cycle-cloud-kind(); }
-        cycle-route => { root.cycle-cloud-route(); }
-        browse-folder => { root.browse-cloud-folder(); }
-        test-clicked => { root.test-cloud(); }
-        save-clicked => { root.save-cloud(); }
-        delete-clicked => { root.delete-cloud(); }
+        width: root.width; height: root.height; open <=> root.cloud-modal-open; is-new: root.cloud-modal-is-new;
+        name-input <=> root.cloud-name-input; kind-idx <=> root.cloud-kind-idx; url-input <=> root.cloud-url-input;
+        user-input <=> root.cloud-user-input; secret-input <=> root.cloud-secret-input; route-idx <=> root.cloud-route-idx;
+        is-testing: root.cloud-is-testing; test-ok: root.cloud-test-ok; test-status: root.cloud-test-status;
+        cycle-kind => { root.cycle-cloud-kind(); } cycle-route => { root.cycle-cloud-route(); }
+        browse-folder => { root.browse-cloud-folder(); } test-clicked => { root.test-cloud(); }
+        save-clicked => { root.save-cloud(); } delete-clicked => { root.delete-cloud(); }
         close-clicked => { root.cloud-modal-open = false; }
     }
 
     TaskEditModal {
-        width: root.width; height: root.height;
-        open <=> root.task-modal-open;
-        is-new: root.task-modal-is-new;
-        name-input <=> root.task-name-input;
-        source-input <=> root.task-source-input;
-        target-cloud-label: root.task-target-cloud-label;
-        pack-idx <=> root.task-pack-idx;
-        strategy-idx <=> root.task-strategy-idx;
-        split-mb-input <=> root.task-split-mb-input;
-        rotation-pct-input <=> root.task-rotation-pct-input;
-        limit-mb-input <=> root.task-limit-mb-input;
+        width: root.width; height: root.height; open <=> root.task-modal-open; is-new: root.task-modal-is-new;
+        name-input <=> root.task-name-input; source-input <=> root.task-source-input;
+        target-cloud-label: root.task-target-cloud-label; pack-idx <=> root.task-pack-idx;
+        strategy-idx <=> root.task-strategy-idx; split-mb-input <=> root.task-split-mb-input;
+        rotation-pct-input <=> root.task-rotation-pct-input; limit-mb-input <=> root.task-limit-mb-input;
         usb-fallback <=> root.task-usb-fallback;
-        browse-source => { root.browse-task-source(); }
-        browse-target-folder => { root.browse-task-target(); }
-        cycle-target-cloud => { root.cycle-task-target-cloud(); }
-        cycle-pack => { root.cycle-task-pack(); }
-        cycle-strategy => { root.cycle-task-strategy(); }
-        save-clicked => { root.save-task(); }
-        delete-clicked => { root.delete-task(); }
-        close-clicked => { root.task-modal-open = false; }
+        browse-source => { root.browse-task-source(); } browse-target-folder => { root.browse-task-target(); }
+        cycle-target-cloud => { root.cycle-task-target-cloud(); } cycle-pack => { root.cycle-task-pack(); }
+        cycle-strategy => { root.cycle-task-strategy(); } save-clicked => { root.save-task(); }
+        delete-clicked => { root.delete-task(); } close-clicked => { root.task-modal-open = false; }
     }
 
     StorageHelpModal {
-        width: root.width; height: root.height;
-        open <=> root.storage-help-open;
+        width: root.width; height: root.height; open <=> root.storage-help-open;
         close-clicked => { root.storage-help-open = false; }
     }
 }

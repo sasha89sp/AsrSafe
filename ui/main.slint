@@ -1,13 +1,14 @@
 // Главное адаптивное окно AsrSafe (1140px / 540px / Android 390px).
 
 import { Theme } from "theme.slint";
-import { CloudCardData, ExplorerRowData, TaskCardData } from "types.slint";
+import { CloudCardData, ExplorerRowData, GuideSectionData, QaCheckRowData, TaskCardData } from "types.slint";
 import { SidebarPanel, TopToolbar } from "sidebar.slint";
 import { TabSync } from "tab_sync.slint";
 import { TabQueue } from "tab_queue.slint";
 import { TabExplorer } from "tab_explorer.slint";
 import { TabDiag } from "tab_diag.slint";
 import { TabPlatform } from "tab_platform.slint";
+import { TabAbout } from "tab_about.slint";
 import {
     MobileBottomNav,
     MobileDrawerOverlay,
@@ -148,6 +149,7 @@ export component MainWindow inherits Window {
     in-out property <string> cloud-secret-input: "";
     in-out property <int> cloud-route-idx: 0;
     in-out property <bool> cloud-is-testing: false;
+    in-out property <bool> cloud-test-ok: false;
     in-out property <string> cloud-test-status: "";
     in-out property <bool> task-modal-open: false;
     in-out property <bool> task-modal-is-new: true;
@@ -166,6 +168,17 @@ export component MainWindow inherits Window {
     in-out property <int> log-filter-idx: 0;
     in-out property <int> log-cat-idx: 0;
     in-out property <string> log-search-input: "";
+    in-out property <int> qa-subtab: 0;
+    in property <string> app-version-text: "v1.1.0";
+    in property <[GuideSectionData]> guide-sections: [];
+    in property <[QaCheckRowData]> qa-items: [];
+    in property <string> qa-module-filter-label: "Все модули";
+    in property <int> qa-total-count: 0;
+    in property <int> qa-pass-count: 0;
+    in property <int> qa-bug-count: 0;
+    in property <int> qa-skip-count: 0;
+    in property <int> qa-reset-count: 0;
+    in property <string> qa-report-preview: "";
 
     callback run-selftest-archiver();
     callback run-selftest-sqlite();
@@ -241,6 +254,11 @@ export component MainWindow inherits Window {
     callback android-backup-cloud();
     callback phone-dry-run();
     callback phone-run();
+    callback set-qa-subtab(int);
+    callback cycle-qa-module();
+    callback set-qa-item-status(string, int);
+    callback reset-qa-checklist();
+    callback copy-qa-report();
 
     property <bool> compact-mode: root.width < 520px || root.is-android;
 
@@ -292,7 +310,7 @@ export component MainWindow inherits Window {
                     vault-status-text: root.vault-status-text; master-password-input <=> root.master-password-input;
                     cloud-cards: root.cloud-cards; task-cards: root.task-cards;
                     clouds-summary: root.clouds-summary; tasks-summary: root.tasks-summary;
-                    cloud-is-testing: root.cloud-is-testing;
+                    cloud-is-testing: root.cloud-is-testing; cloud-test-ok: root.cloud-test-ok;
                     cloud-test-status: root.cloud-test-status;
                     cloud-modal-open <=> root.cloud-modal-open; cloud-modal-is-new: root.cloud-modal-is-new;
                     cloud-name-input <=> root.cloud-name-input; cloud-kind-idx <=> root.cloud-kind-idx;
@@ -384,24 +402,15 @@ export component MainWindow inherits Window {
                     live-log-text: root.live-log-text;
                     log-filter-idx <=> root.log-filter-idx; log-cat-idx <=> root.log-cat-idx;
                     log-search-input <=> root.log-search-input;
-                    run-selftest-archiver => { root.run-selftest-archiver(); }
-                    run-selftest-sqlite => { root.run-selftest-sqlite(); }
-                    run-selftest-network => { root.run-selftest-network(); }
-                    refresh-log-viewer => { root.refresh-log-viewer(); }
-                    cycle-log-filter => { root.cycle-log-filter(); }
-                    set-log-category(c) => { root.set-log-category(c); }
-                    copy-redacted-log => { root.copy-redacted-log(); }
-                    save-update-settings => { root.save-update-settings(); }
-                    check-updates => { root.check-updates(); }
-                    download-update => { root.download-update(); }
-                    apply-update => { root.apply-update(); }
-                    open-updates-folder => { root.open-updates-folder(); }
-                    cycle-backup-schedule => { root.cycle-backup-schedule(); }
-                    cycle-backup-webdav => { root.cycle-backup-webdav(); }
-                    save-backup-settings => { root.save-backup-settings(); }
-                    backup-userdata => { root.backup-userdata(); }
-                    restore-latest-backup => { root.restore-latest-backup(); }
-                    open-backups-folder => { root.open-backups-folder(); }
+                    run-selftest-archiver => { root.run-selftest-archiver(); } run-selftest-sqlite => { root.run-selftest-sqlite(); }
+                    run-selftest-network => { root.run-selftest-network(); } refresh-log-viewer => { root.refresh-log-viewer(); }
+                    cycle-log-filter => { root.cycle-log-filter(); } set-log-category(c) => { root.set-log-category(c); }
+                    copy-redacted-log => { root.copy-redacted-log(); } save-update-settings => { root.save-update-settings(); }
+                    check-updates => { root.check-updates(); } download-update => { root.download-update(); }
+                    apply-update => { root.apply-update(); } open-updates-folder => { root.open-updates-folder(); }
+                    cycle-backup-schedule => { root.cycle-backup-schedule(); } cycle-backup-webdav => { root.cycle-backup-webdav(); }
+                    save-backup-settings => { root.save-backup-settings(); } backup-userdata => { root.backup-userdata(); }
+                    restore-latest-backup => { root.restore-latest-backup(); } open-backups-folder => { root.open-backups-folder(); }
                 }
                 if root.active-tab == 4 : TabPlatform {
                     os-name: root.os-name; is-windows: root.is-windows; is-android: root.is-android;
@@ -431,6 +440,17 @@ export component MainWindow inherits Window {
                     android-request-permissions => { root.android-request-permissions(); }
                     android-send-lan => { root.android-send-lan(); }
                     android-backup-cloud => { root.android-backup-cloud(); }
+                }
+                if root.active-tab == 5 : TabAbout {
+                    about-subtab <=> root.qa-subtab; app-version-text: root.app-version-text; os-name: root.os-name;
+                    guide-sections: root.guide-sections; qa-items: root.qa-items;
+                    qa-module-filter-label: root.qa-module-filter-label; qa-total-count: root.qa-total-count;
+                    qa-pass-count: root.qa-pass-count; qa-bug-count: root.qa-bug-count;
+                    qa-skip-count: root.qa-skip-count; qa-reset-count: root.qa-reset-count;
+                    qa-report-preview: root.qa-report-preview;
+                    set-qa-subtab(idx) => { root.set-qa-subtab(idx); } cycle-qa-module => { root.cycle-qa-module(); }
+                    set-qa-item-status(id, st) => { root.set-qa-item-status(id, st); }
+                    reset-qa-checklist => { root.reset-qa-checklist(); } copy-qa-report => { root.copy-qa-report(); }
                 }
 
                 if root.compact-mode && !root.drawer-open : TouchArea {

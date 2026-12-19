@@ -1,0 +1,340 @@
+// Вкладка «О программе»: инструкция для новичков («Как это работает») и интерактивный чек-лист (QA).
+
+import { Theme } from "theme.slint";
+import { GuideSectionData, QaCheckRowData } from "types.slint";
+import { BookIcon, ShieldIcon } from "icons.slint";
+import { ActionButton, FluentCard, RouteChip, SectionHeader, StatusBadge } from "widgets.slint";
+
+export component TabAbout inherits Rectangle {
+    in-out property <int> about-subtab: 0; // 0=Инструкция, 1=QA Чек-лист
+    in property <string> app-version-text: "v1.1.0";
+    in property <string> os-name: "Windows";
+    in property <[GuideSectionData]> guide-sections: [];
+    in property <[QaCheckRowData]> qa-items: [];
+    in property <string> qa-module-filter-label: "Все модули";
+    in property <int> qa-total-count: 0;
+    in property <int> qa-pass-count: 0;
+    in property <int> qa-bug-count: 0;
+    in property <int> qa-skip-count: 0;
+    in property <int> qa-reset-count: 0;
+    in property <string> qa-report-preview: "";
+
+    callback set-qa-subtab(int);
+    callback cycle-qa-module();
+    callback set-qa-item-status(string, int);
+    callback reset-qa-checklist();
+    callback copy-qa-report();
+
+    VerticalLayout {
+        Rectangle {
+            background: Theme.bg-app;
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 10px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: 10px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: "О программе AsrSafe";
+                            color: Theme.text-main;
+                            font-size: 18px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Версия " + root.app-version-text + " • " + root.os-name + " • Руководство и приёмочный QA";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        ActionButton {
+                            text: "Как это работает";
+                            primary: root.about-subtab == 0;
+                            compact: true;
+                            clicked => { root.set-qa-subtab(0); }
+                        }
+                        ActionButton {
+                            text: "Чек-лист QA (" + root.qa-pass-count + "/" + root.qa-total-count + ")";
+                            primary: root.about-subtab == 1;
+                            compact: true;
+                            clicked => { root.set-qa-subtab(1); }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: body.preferred-height;
+
+            body := VerticalLayout {
+                width: parent.width;
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+
+                if root.about-subtab == 0 : VerticalLayout {
+                    spacing: 10px;
+
+                    FluentCard {
+                        HorizontalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 32px;
+                                    height: 32px;
+                                    border-radius: 8px;
+                                    background: Theme.accent-soft;
+                                    BookIcon { x: 8px; y: 8px; size: 16px; tint: Theme.accent; }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px;
+                                Text {
+                                    text: "Краткое руководство пользователя";
+                                    color: Theme.text-main;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                }
+                                Text {
+                                    text: "Пошаговая инструкция по настройке vault.enc, облаков (TeraBox / WebDAV / USB), потоковых архивов и бэкапа смартфона. Вшито в приложение.";
+                                    color: Theme.text-muted;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+
+                    for sec in root.guide-sections : FluentCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            Text {
+                                text: sec.title;
+                                color: Theme.accent;
+                                font-size: 13px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            if sec.summary != "" : Text {
+                                text: sec.summary;
+                                color: Theme.text-main;
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                            }
+                            if sec.steps != "" : Rectangle {
+                                border-radius: 7px;
+                                background: Theme.bg-hover;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: sec.steps;
+                                        color: Theme.text-main;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.about-subtab == 1 : VerticalLayout {
+                    spacing: 10px;
+
+                    FluentCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: space-between;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        ShieldIcon { size: 18px; tint: Theme.accent; }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 2px;
+                                        Text {
+                                            text: "Интерактивная приёмка сценариев (QA)";
+                                            color: Theme.text-main;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                        }
+                                        Text {
+                                            text: "Статусы сохраняются локально в UserData и переживают перезапуск программы.";
+                                            color: Theme.text-muted;
+                                            font-size: 10.5px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                StatusBadge { text: "Всего: " + root.qa-total-count; bg: Theme.bg-hover; fg: Theme.text-main; }
+                                StatusBadge { text: "Работает: " + root.qa-pass-count; bg: Theme.success-soft; fg: Theme.success; }
+                                StatusBadge { text: "Баги: " + root.qa-bug-count; bg: Theme.danger-soft; fg: Theme.danger; }
+                                StatusBadge { text: "Пропуск: " + root.qa-skip-count; bg: Theme.warn-soft; fg: Theme.warn; }
+                                StatusBadge { text: "Ожидает: " + root.qa-reset-count; bg: Theme.info-soft; fg: Theme.info; }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: space-between;
+                                ActionButton {
+                                    text: "Модуль: " + root.qa-module-filter-label;
+                                    soft: true;
+                                    compact: true;
+                                    clicked => { root.cycle-qa-module(); }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    ActionButton {
+                                        text: "Сбросить всё";
+                                        warn: true;
+                                        compact: true;
+                                        clicked => { root.reset-qa-checklist(); }
+                                    }
+                                    ActionButton {
+                                        text: "Копировать отчёт (для чата)";
+                                        primary: true;
+                                        compact: true;
+                                        clicked => { root.copy-qa-report(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SectionHeader { title: "СЦЕНАРИИ ПРОВЕРКИ (" + root.qa-items.length + ")"; }
+
+                    for item in root.qa-items : FluentCard {
+                        border-color: item.status-idx == 2 ? Theme.danger
+                            : (item.status-idx == 1 ? Theme.success : Theme.border);
+                        VerticalLayout {
+                            padding: 11px;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: space-between;
+                                HorizontalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+                                    RouteChip { text: item.module; accent-tint: true; }
+                                    Text {
+                                        text: item.title;
+                                        color: Theme.text-main;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                                StatusBadge {
+                                    text: item.status-idx == 1 ? "PASS"
+                                        : (item.status-idx == 2 ? "BUG"
+                                        : (item.status-idx == 3 ? "SKIP" : "ОЖИДАЕТ"));
+                                    bg: item.status-idx == 1 ? Theme.success-soft
+                                        : (item.status-idx == 2 ? Theme.danger-soft
+                                        : (item.status-idx == 3 ? Theme.warn-soft : Theme.bg-hover));
+                                    fg: item.status-idx == 1 ? Theme.success
+                                        : (item.status-idx == 2 ? Theme.danger
+                                        : (item.status-idx == 3 ? Theme.warn : Theme.text-muted));
+                                }
+                            }
+
+                            Text {
+                                text: "Шаги: " + item.steps;
+                                color: Theme.text-main;
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "Ожидается: " + item.expected;
+                                color: Theme.text-muted;
+                                font-size: 10.5px;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 5px;
+                                alignment: start;
+                                ActionButton {
+                                    text: "Сброс";
+                                    compact: true;
+                                    soft: item.status-idx == 0;
+                                    clicked => { root.set-qa-item-status(item.id, 0); }
+                                }
+                                ActionButton {
+                                    text: "Работает";
+                                    compact: true;
+                                    primary: item.status-idx == 1;
+                                    clicked => { root.set-qa-item-status(item.id, 1); }
+                                }
+                                ActionButton {
+                                    text: "Баг";
+                                    compact: true;
+                                    danger: item.status-idx == 2;
+                                    clicked => { root.set-qa-item-status(item.id, 2); }
+                                }
+                                ActionButton {
+                                    text: "Пропуск";
+                                    compact: true;
+                                    warn: item.status-idx == 3;
+                                    clicked => { root.set-qa-item-status(item.id, 3); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.qa-report-preview != "" : FluentCard {
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 6px;
+                            SectionHeader { title: "ПОСЛЕДНИЙ СФОРМИРОВАННЫЙ ОТЧЁТ (MARKDOWN)"; }
+                            Rectangle {
+                                border-radius: 6px;
+                                background: Theme.bg-input;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 8px;
+                                    Text {
+                                        text: root.qa-report-preview;
+                                        color: Theme.text-main;
+                                        font-size: 10px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

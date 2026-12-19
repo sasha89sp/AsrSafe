@@ -65,6 +65,42 @@ pub fn push_running_state(weak: &Weak<MainWindow>, running: bool, paused: bool) 
     });
 }
 
+pub fn push_queue_started(weak: &Weak<MainWindow>, task_name: &str, total: usize) {
+    push_queue_ui(
+        weak,
+        QueueUiPayload {
+            stage: format!("Упаковка и отправка «{task_name}»…"),
+            progress: 0.0,
+            batch: "—".into(),
+            speed: "0.0 МБ/с".into(),
+            eta: "Расчёт…".into(),
+            done: format!("0 / {total}"),
+            slot1: "Упаковка пакета #1".into(),
+            slot2: "Ожидание пакета".into(),
+            buffer: "Буфер: подготовка".into(),
+        },
+    );
+}
+
+pub fn push_queue_stopped(weak: &Weak<MainWindow>, stage: String, slot_label: &str) {
+    let toast = stage.clone();
+    let w = weak.clone();
+    let slot = slot_label.to_string();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = w.upgrade() {
+            ui.set_queue_running(false);
+            ui.set_queue_paused(false);
+            ui.set_queue_stage_text(stage.into());
+            ui.set_queue_speed_text("0.0 МБ/с".into());
+            ui.set_queue_eta_text("—".into());
+            ui.set_queue_slot1_text(slot.clone().into());
+            ui.set_queue_slot2_text(slot.into());
+            ui.set_queue_buffer_text("Буфер: очищен".into());
+            ui.set_toast_text(toast.into());
+        }
+    });
+}
+
 pub fn push_mini_log(weak: &Weak<MainWindow>, buf: &mut VecDeque<String>, line: String) {
     if buf.len() >= 10 {
         buf.pop_front();

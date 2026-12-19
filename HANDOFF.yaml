@@ -34,14 +34,15 @@ completed:
   - Поддержка произвольного локального и USB-хранилища: кнопка «Обзор…» для целевого хранилища в модалке задачи (`ui.on_browse_task_target`), кнопка «+ Папка / USB» на вкладке синхронизации, валидация пути `LocalUsb` и `cargo fmt` выравнивание `crud_bridge.rs`, `resolve_usb_target_dir` в `pipeline_ops.rs`, проверка ошибок записи на USB и удаление дубликата архива из `LastRun`, открытие настроенной папки `LocalUsb` в проводнике (`explorer_actions.rs`)
   - Интерактивные инструкции по хранилищам: подсказка `? Как взять ndus` в форме TeraBox с пошаговой 4-этапной инструкцией (F12 → Application → Cookies → ndus, `wrap: word-wrap`) и модальное окно `StorageHelpModal` (`? Справка` рядом с заголовком Хранилищ) с памятками по TeraBox, WebDAV и локальным дискам
   - Исправление предупреждений Slint и ошибок компиляции CI (Win32 + pipeline): перенос padding: 10px с Rectangle на VerticalLayout в ui/sync_modals.slint (CloudEditModal, StorageHelpModal); замена сопоставления Ok(()) на Ok(_) для Result<UsbWriteResult, UsbError> в app/src/pipeline.rs; исправление поля ofn.lpstr_title вместо ofn.lpsz_title в platform/src/windows_dialogs.rs; все файлы <500 строк и rustfmt max_width=100
-  - Тестирование подключения к облакам («Тест подключения» в модалке хранилища и «Тест» на карточке облака с выводом доступной квоты и статуса в тоаст), санация cookie ndus и нормализация `locateupload` хоста TeraBox (устранение ошибки 400 superfile2)
+  - Тестирование подключения к облакам («Тест подключения» в модалке хранилища и «Тест» на карточке облака с выводом доступной квоты и статуса в тоаст), санация cookie ndus и нормализация `locateupload` хоста TeraBox
+  - Исправление ошибки TeraBox superfile2 (400), застрявшего UI очереди, Android CI и внедрение «О программе» (Руководство + QA): в `terabox.rs`/`terabox_protocol.rs` `precreate` выполняется до `locateupload(uploadid)`, добавлено чтение полных 4 МБ чанков, PCS-параметры + `Origin` и вывод тела ошибки; `pipeline.rs`/`pipeline_ui.rs` сбрасывают таймер/ETA/слоты при ошибке; в `ci.yml`/`android.yml`/`release.yml` исправлена установка Android SDK без `sdkmanager tools`; добавлены `docs/USER_GUIDE.md`, `docs/QA_CHECKLIST.json`, `core/src/qa.rs`, буфер обмена в `platform`, `app/src/qa_bridge.rs` и 6-я вкладка `ui/tab_about.slint`
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_github_rerun: true
   web_preview_status: passed
-  files_scanned: 97
-  max_file_lines: 494
+  files_scanned: 105
+  max_file_lines: 498
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
 

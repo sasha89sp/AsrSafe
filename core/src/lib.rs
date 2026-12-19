@@ -11,6 +11,7 @@ pub mod events;
 pub mod models;
 pub mod phone;
 pub mod portability;
+pub mod qa;
 pub mod revision;
 pub mod state_machine;
 
@@ -33,6 +34,10 @@ pub use phone::{
     PhoneFileRecord, PhonePackageRecord, PhoneSyncState, PhoneTransportKind,
 };
 pub use portability::{AnchorEnv, PathAnchor, PortablePath, ResolvedPathStatus};
+pub use qa::{
+    compute_qa_counters, generate_qa_markdown_report, parse_user_guide_markdown, GuideSection,
+    QaCheckItem, QaCounters, QaStatus,
+};
 pub use revision::{merge_by_revision, Versioned};
 pub use state_machine::{
     CloudLockStatus, QueueAction, QueueState, QueueStateMachine, RotationDecision, RotationGuard,

@@ -226,6 +226,8 @@ fn reset_cloud_modal(win: &MainWindow, name: &str, kind_idx: i32) {
     win.set_cloud_user_input("".into());
     win.set_cloud_secret_input("".into());
     win.set_cloud_route_idx(0);
+    win.set_cloud_test_ok(false);
+    win.set_cloud_test_status("".into());
     win.set_cloud_modal_open(true);
 }
 fn bind_cloud_modal_callbacks(
@@ -336,6 +338,8 @@ fn bind_cloud_modal_callbacks(
             win.set_cloud_user_input(user.into());
             win.set_cloud_secret_input("".into());
             win.set_cloud_route_idx(route_to_idx(&acc.route));
+            win.set_cloud_test_ok(false);
+            win.set_cloud_test_status("".into());
             win.set_cloud_modal_open(true);
         });
     }
@@ -358,12 +362,20 @@ fn bind_cloud_modal_callbacks(
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
+        let s = Arc::clone(&sel);
         ui.on_test_cloud(move || {
             let Some(win) = weak.upgrade() else { return };
             let kind = cloud_kind_from_idx(win.get_cloud_kind_idx());
             let url = win.get_cloud_url_input().to_string();
-            let user = win.get_cloud_user_input().to_string();
-            let secret = win.get_cloud_secret_input().to_string();
+            let raw_user = win.get_cloud_user_input().to_string();
+            let raw_secret = win.get_cloud_secret_input().to_string();
+            let (user, secret) = if win.get_cloud_modal_is_new() {
+                (raw_user, raw_secret)
+            } else {
+                let id = s.lock().ok().and_then(|g| g.active_cloud_id);
+                crate::cloud_actions::resolve_modal_test_creds(&c, id, raw_user, raw_secret)
+            };
+            win.set_cloud_test_ok(false);
             win.set_cloud_test_status("".into());
             crate::cloud_actions::spawn_modal_cloud_test(
                 weak.clone(),

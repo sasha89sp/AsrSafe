@@ -170,3 +170,33 @@ pub fn request_apk_install(_apk_path: &std::path::Path) -> Result<(), String> {
 pub fn request_android_permissions() -> Result<(), String> {
     Err("Запрос прав Android доступен только на Android".to_string())
 }
+
+/// Копирует текст в системный буфер обмена (pbcopy / wl-copy / xclip / xsel).
+pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let candidates: &[(&str, &[&str])] = if cfg!(target_os = "macos") {
+        &[("pbcopy", &[])]
+    } else {
+        &[
+            ("wl-copy", &[]),
+            ("xclip", &["-selection", "clipboard"]),
+            ("xsel", &["--clipboard", "--input"]),
+        ]
+    };
+
+    for (bin, args) in candidates {
+        if let Ok(mut child) = Command::new(bin).args(*args).stdin(Stdio::piped()).spawn() {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            if let Ok(status) = child.wait() {
+                if status.success() {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    Err("Системная утилита буфера обмена не найдена".to_string())
+}

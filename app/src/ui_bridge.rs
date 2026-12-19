@@ -55,6 +55,7 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
     bind_network_and_platform(ui, Arc::clone(&ctx));
     crate::update_bridge::bind_updates(ui, Arc::clone(&ctx));
     crate::backup_bridge::bind_backups(ui, Arc::clone(&ctx));
+    crate::qa_bridge::bind_qa_and_guide(ui, Arc::clone(&ctx));
 
     crate::phone_backup::bind_phone_ui(ui, Arc::clone(&ctx));
     spawn_metrics_loop(ui.as_weak(), ctx);

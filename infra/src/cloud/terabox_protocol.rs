@@ -146,9 +146,15 @@ pub struct GenericErrnoResp {
     #[serde(default)]
     pub errno: i32,
     #[serde(default)]
+    pub return_type: i32,
+    #[serde(default)]
     pub uploadid: String,
     #[serde(default)]
     pub host: String,
+    #[serde(default)]
+    pub server: Vec<String>,
+    #[serde(default)]
+    pub errmsg: String,
 }
 
 #[derive(Deserialize)]

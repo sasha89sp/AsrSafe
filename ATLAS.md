@@ -15,9 +15,13 @@
 ├── CHANGELOG.md                    # Единый источник истории версий (include_str!)
 │
 ├── .github/workflows/
-│   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs)
+│   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs/QA check)
 │   ├── release.yml                 # Мультиплатформенные релизы (RC/Final ThinLTO, checksums.txt)
 │   └── android.yml                 # Сборка Android APK (arm64-v8a cargo-ndk + Gradle 8.9)
+│
+├── docs/                           # Пользовательское руководство и чек-лист приёмки (вшиваются в бинарник)
+│   ├── USER_GUIDE.md               # Инструкция для новичков («Как это работает»)
+│   └── QA_CHECKLIST.json           # Приёмочные сценарии QA по всем модулям
 │
 ├── assets/icons/
 │   ├── asrsafe.svg                 # Векторная иконка «Замок-Блок»
@@ -34,6 +38,7 @@
 │   └── src/
 │       ├── lib.rs
 │       ├── models.rs               # Задачи, облака, маршруты, настройки
+│       ├── qa.rs                   # Парсер USER_GUIDE.md, статусы QA, счётчики и Markdown-отчёт
 │       ├── revision.rs             # Слияние настроек по revision_counter: u64
 │       ├── portability.rs          # Гибридные якоря путей (%DOCUMENTS%, relative, USB)
 │       ├── events.rs               # События, HealthState, StartupStep, StartupReport
@@ -127,6 +132,7 @@
 │       ├── pipeline.rs             # Параллельный 2-слотовый конвейер очереди (докачка, .asrbox.lock)
 │       ├── pipeline_ops.rs         # Целевой путь USB/папки, санитизация, WakeGuard, игры, retry, лимит
 │       ├── pipeline_ui.rs          # Обновление UI очереди (2 слота, ETA, буфер, мини-лог, питание)
+│       ├── qa_bridge.rs            # Мост «О программе»: USER_GUIDE, QA_CHECKLIST, отчёт в буфер обмена
 │       ├── settings_bridge.rs      # Загрузка/сохранение настроек Windows, rev #N, .asrbox.lock, .conf
 │       ├── task_crud.rs            # Модальный CRUD задач, нативный выбор исходной папки и целевого USB
 │       ├── ui_bridge.rs            # Оркестратор связки Slint ↔ Tokio (фильтры, диагностика, телефон)
@@ -163,8 +169,9 @@
     ├── tab_sync.slint              # Вкладка «Задачи и Облака» (vault.enc + карточки + модалки)
     ├── tab_queue.slint             # Вкладка «Активная очередь» (пауза, ETA, 2 слота, мини-лог)
     ├── tab_explorer.slint          # Вкладка «Проводник облака» (листинг, mkdir, поиск, выбор пакета)
-    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления» (CPU-уровень, фильтры логов)
-    ├── updates_backup_card.slint   # Карточка 2-шаговых обновлений GitHub и полного бэкапа/исходников
-    ├── tab_platform.slint          # Вкладка «Система и ОС» (прокси/AWG, тумблеры Windows, Android)
-    └── main.slint                  # Адаптивное окно (1140/540/390px) и привязки к Rust
+│   ├── tab_diag.slint              # Вкладка «Диагностика и Обновления» (CPU-уровень, фильтры логов)
+│   ├── updates_backup_card.slint   # Карточка 2-шаговых обновлений GitHub и полного бэкапа/исходников
+│   ├── tab_platform.slint          # Вкладка «Система и ОС» (прокси/AWG, тумблеры Windows, Android)
+│   ├── tab_about.slint             # Вкладка «О программе» (инструкция для новичков + чек-лист QA)
+│   └── main.slint                  # Адаптивное окно (1140/540/390px) и привязки к Rust
 ```

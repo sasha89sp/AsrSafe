@@ -15,7 +15,9 @@ export component CloudEditModal inherits Rectangle {
     in-out property <int> route-idx: 0; // 0=Прямое, 1=HTTP, 2=SOCKS5h, 3=AWG
 
     in property <bool> is-testing: false;
+    in property <bool> test-ok: false;
     in property <string> test-status: "";
+    in-out property <bool> show-terabox-help: false;
 
     callback cycle-kind();
     callback cycle-route();
@@ -194,7 +196,7 @@ export component CloudEditModal inherits Rectangle {
 
             if root.test-status != "" : Text {
                 text: root.test-status;
-                color: root.test-status.starts-with("✓") ? Theme.success : Theme.warn;
+                color: root.test-ok ? Theme.success : Theme.warn;
                 font-size: 11px;
                 wrap: word-wrap;
             }
