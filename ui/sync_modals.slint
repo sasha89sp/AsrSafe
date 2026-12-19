@@ -14,11 +14,13 @@ export component CloudEditModal inherits Rectangle {
     in-out property <string> secret-input: "";
     in-out property <int> route-idx: 0; // 0=Прямое, 1=HTTP, 2=SOCKS5h, 3=AWG
 
-    in-out property <bool> show-terabox-help: false;
+    in property <bool> is-testing: false;
+    in property <string> test-status: "";
 
     callback cycle-kind();
     callback cycle-route();
     callback browse-folder();
+    callback test-clicked();
     callback save-clicked();
     callback delete-clicked();
     callback close-clicked();
@@ -190,6 +192,13 @@ export component CloudEditModal inherits Rectangle {
                 }
             }
 
+            if root.test-status != "" : Text {
+                text: root.test-status;
+                color: root.test-status.starts-with("✓") ? Theme.success : Theme.warn;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+
             Rectangle { height: 1px; background: Theme.border; }
 
             HorizontalLayout {
@@ -198,6 +207,11 @@ export component CloudEditModal inherits Rectangle {
                     text: "Удалить";
                     danger: true;
                     clicked => { root.delete-clicked(); }
+                }
+                ActionButton {
+                    text: root.is-testing ? "Проверка…" : "Тест подключения";
+                    soft: true;
+                    clicked => { root.test-clicked(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 ActionButton {

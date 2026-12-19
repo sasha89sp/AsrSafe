@@ -15,9 +15,9 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::sync::Mutex;
 
 use super::terabox_protocol::{
-    build_multipart_chunk, classify_errno, extract_js_token, map_errno_to_error, FileMetasResp,
-    GenericErrnoResp, ListResp, QuotaResp, TeraBoxErrno, TERABOX_CHUNK_SIZE, TERABOX_DEFAULT_HOST,
-    TERABOX_MAX_FILE_BYTES, USER_AGENT,
+    build_multipart_chunk, classify_errno, extract_js_token, map_errno_to_error,
+    sanitize_ndus_cookie, FileMetasResp, GenericErrnoResp, ListResp, QuotaResp, TeraBoxErrno,
+    TERABOX_CHUNK_SIZE, TERABOX_DEFAULT_HOST, TERABOX_MAX_FILE_BYTES, USER_AGENT,
 };
 use super::{BoxFuture, CloudError, CloudTransport, QuotaInfo, RemoteEntry};
 
@@ -60,9 +60,10 @@ impl TeraBoxTransport {
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| TERABOX_DEFAULT_HOST.to_string());
 
+        let clean_ndus = sanitize_ndus_cookie(&ndus_cookie.into());
         Ok(Self {
             client,
-            ndus_cookie: ndus_cookie.into(),
+            ndus_cookie: clean_ndus,
             session: Arc::new(Mutex::new(TeraBoxSession {
                 base_host: host,
                 js_token: String::new(),
@@ -170,10 +171,16 @@ impl TeraBoxTransport {
         if resp.errno != 0 {
             return Err(map_errno_to_error(resp.errno, "locateupload"));
         }
-        Ok(if resp.host.is_empty() {
+        let clean_host = resp.host
+            .trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        Ok(if clean_host.is_empty() {
             format!("c-jp.{host}")
         } else {
-            resp.host
+            clean_host
         })
     }
 }

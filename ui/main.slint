@@ -147,6 +147,8 @@ export component MainWindow inherits Window {
     in-out property <string> cloud-user-input: "";
     in-out property <string> cloud-secret-input: "";
     in-out property <int> cloud-route-idx: 0;
+    in-out property <bool> cloud-is-testing: false;
+    in-out property <string> cloud-test-status: "";
     in-out property <bool> task-modal-open: false;
     in-out property <bool> task-modal-is-new: true;
     in-out property <string> task-name-input: "";
@@ -214,6 +216,8 @@ export component MainWindow inherits Window {
     callback open-new-local-storage();
     callback open-storage-help();
     callback edit-cloud(string);
+    callback test-cloud-card(string);
+    callback test-cloud();
     callback cycle-cloud-kind();
     callback cycle-cloud-route();
     callback browse-cloud-folder();
@@ -288,6 +292,8 @@ export component MainWindow inherits Window {
                     vault-status-text: root.vault-status-text; master-password-input <=> root.master-password-input;
                     cloud-cards: root.cloud-cards; task-cards: root.task-cards;
                     clouds-summary: root.clouds-summary; tasks-summary: root.tasks-summary;
+                    cloud-is-testing: root.cloud-is-testing;
+                    cloud-test-status: root.cloud-test-status;
                     cloud-modal-open <=> root.cloud-modal-open; cloud-modal-is-new: root.cloud-modal-is-new;
                     cloud-name-input <=> root.cloud-name-input; cloud-kind-idx <=> root.cloud-kind-idx;
                     cloud-url-input <=> root.cloud-url-input; cloud-user-input <=> root.cloud-user-input;
@@ -307,6 +313,8 @@ export component MainWindow inherits Window {
                     open-new-local-storage => { root.open-new-local-storage(); }
                     open-storage-help => { root.open-storage-help(); }
                     edit-cloud(id) => { root.edit-cloud(id); }
+                    test-cloud-card(id) => { root.test-cloud-card(id); }
+                    test-cloud => { root.test-cloud(); }
                     cycle-cloud-kind => { root.cycle-cloud-kind(); } cycle-cloud-route => { root.cycle-cloud-route(); }
                     browse-cloud-folder => { root.browse-cloud-folder(); }
                     save-cloud => { root.save-cloud(); } delete-cloud => { root.delete-cloud(); }

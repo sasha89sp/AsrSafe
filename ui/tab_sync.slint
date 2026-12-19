@@ -1,4 +1,3 @@
-// Вкладка 1: Задачи, Облака и Хранилище секретов (карточки + модальные окна).
 
 import { Theme } from "theme.slint";
 import { CloudCardData, TaskCardData } from "types.slint";
@@ -34,7 +33,6 @@ export component TabSync inherits Rectangle {
     in property <string> clouds-summary: "0";
     in property <string> tasks-summary: "0";
 
-    // Состояние модалок CRUD
     in-out property <bool> cloud-modal-open: false;
     in-out property <bool> cloud-modal-is-new: true;
     in-out property <string> cloud-name-input: "";
@@ -65,6 +63,10 @@ export component TabSync inherits Rectangle {
     callback open-new-local-storage();
     callback open-storage-help();
     callback edit-cloud(string);
+    callback test-cloud-card(string);
+    callback test-cloud();
+    in property <bool> cloud-is-testing: false;
+    in property <string> cloud-test-status: "";
     callback cycle-cloud-kind();
     callback cycle-cloud-route();
     callback browse-cloud-folder();
@@ -86,7 +88,6 @@ export component TabSync inherits Rectangle {
     callback phone-run();
 
     VerticalLayout {
-        // Закреплённый заголовок страницы
         Rectangle {
             background: Theme.bg-app;
             border-width: 0px;
@@ -154,7 +155,6 @@ export component TabSync inherits Rectangle {
                 spacing: 12px;
                 alignment: start;
 
-                // Компактная строка vault.enc + USB статус
                 FluentCard {
                     HorizontalLayout {
                         padding: 10px;
@@ -206,7 +206,6 @@ export component TabSync inherits Rectangle {
                     }
                 }
 
-                // Облачные хранилища и локальный USB
                 SectionHeader {
                     title: "ХРАНИЛИЩА (" + root.clouds-summary + ")";
                     HorizontalLayout {
@@ -318,6 +317,12 @@ export component TabSync inherits Rectangle {
                                     StatusDot { dot-color: card.healthy ? Theme.success : Theme.warn; }
                                 }
                                 ActionButton {
+                                    text: "Тест";
+                                    compact: true;
+                                    soft: true;
+                                    clicked => { root.test-cloud-card(card.id); }
+                                }
+                                ActionButton {
                                     text: "Настроить";
                                     compact: true;
                                     clicked => { root.edit-cloud(card.id); }
@@ -327,7 +332,6 @@ export component TabSync inherits Rectangle {
                     }
                 }
 
-                // Задачи резервного копирования
                 SectionHeader {
                     title: "ЗАДАЧИ РЕЗЕРВНОГО КОПИРОВАНИЯ (" + root.tasks-summary + ")";
                     ActionButton {
@@ -427,7 +431,6 @@ export component TabSync inherits Rectangle {
                     }
                 }
 
-                // Только Windows: бэкап Android
                 if root.is-windows : PhoneBackupPanel {
                     status-text: root.phone-status-text; diag-note: root.phone-diag-note;
                     lan-status-text: root.lan-status-text; device-connected: root.phone-connected;
@@ -455,9 +458,12 @@ export component TabSync inherits Rectangle {
         user-input <=> root.cloud-user-input;
         secret-input <=> root.cloud-secret-input;
         route-idx <=> root.cloud-route-idx;
+        is-testing: root.cloud-is-testing;
+        test-status: root.cloud-test-status;
         cycle-kind => { root.cycle-cloud-kind(); }
         cycle-route => { root.cycle-cloud-route(); }
         browse-folder => { root.browse-cloud-folder(); }
+        test-clicked => { root.test-cloud(); }
         save-clicked => { root.save-cloud(); }
         delete-clicked => { root.delete-cloud(); }
         close-clicked => { root.cloud-modal-open = false; }

@@ -1,21 +1,14 @@
-//! Связка CRUD для `vault.enc`, карточек облачных аккаунтов и модальных окон.
-//! Колбэки модалки задач вынесены в `task_crud.rs`.
-
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-
 use slint::{ComponentHandle, ModelRc, VecModel};
 use uuid::Uuid;
-
 use asrsafe_core::{
     BackupStrategy, CloudAccount, CloudProviderKind, NetworkRoute, ProxyProtocol, UsbFallbackRule,
 };
 use asrsafe_infra::SecretsVault;
-
 use crate::task_crud::pack_label;
 use crate::workers::AppContext;
 use crate::{CloudCardData, MainWindow, TaskCardData};
-
 #[derive(Default)]
 pub struct CrudSelectionState {
     pub active_cloud_id: Option<Uuid>,
@@ -24,7 +17,6 @@ pub struct CrudSelectionState {
     pub editing_new_cloud: bool,
     pub editing_new_task: bool,
 }
-
 fn cloud_kind_from_idx(idx: i32) -> CloudProviderKind {
     match idx {
         1 => CloudProviderKind::TeraBox,
@@ -34,7 +26,6 @@ fn cloud_kind_from_idx(idx: i32) -> CloudProviderKind {
         _ => CloudProviderKind::WebDav,
     }
 }
-
 fn cloud_kind_to_idx(kind: CloudProviderKind) -> i32 {
     match kind {
         CloudProviderKind::WebDav => 0,
@@ -44,7 +35,6 @@ fn cloud_kind_to_idx(kind: CloudProviderKind) -> i32 {
         CloudProviderKind::LocalUsb => 4,
     }
 }
-
 pub(crate) fn cloud_kind_label(kind: CloudProviderKind) -> &'static str {
     match kind {
         CloudProviderKind::WebDav => "WebDAV",
@@ -54,7 +44,6 @@ pub(crate) fn cloud_kind_label(kind: CloudProviderKind) -> &'static str {
         CloudProviderKind::LocalUsb => "USB",
     }
 }
-
 fn route_to_idx(route: &NetworkRoute) -> i32 {
     match route {
         NetworkRoute::Direct => 0,
@@ -69,7 +58,6 @@ fn route_to_idx(route: &NetworkRoute) -> i32 {
         NetworkRoute::AmneziaWg { .. } => 3,
     }
 }
-
 fn route_label(route: &NetworkRoute) -> &'static str {
     match route {
         NetworkRoute::Direct => "Прямое",
@@ -84,7 +72,6 @@ fn route_label(route: &NetworkRoute) -> &'static str {
         NetworkRoute::AmneziaWg { .. } => "AWG",
     }
 }
-
 fn route_from_idx(idx: i32) -> NetworkRoute {
     match idx {
         1 => NetworkRoute::Proxy {
@@ -104,7 +91,6 @@ fn route_from_idx(idx: i32) -> NetworkRoute {
         _ => NetworkRoute::Direct,
     }
 }
-
 pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut CrudSelectionState) {
     let vault_exists = ctx.paths.vault_path.is_file();
     ui.set_vault_exists(vault_exists);
@@ -118,13 +104,11 @@ pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut Crud
             .into(),
         );
     }
-
     let Ok(store) = ctx.store.lock() else {
         return;
     };
     let clouds = store.list_clouds().unwrap_or_default();
     let tasks = store.list_tasks().unwrap_or_default();
-
     ui.set_clouds_summary(format!("{}", clouds.len()).into());
     let cloud_cards: Vec<CloudCardData> = clouds
         .iter()
@@ -148,7 +132,6 @@ pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut Crud
         })
         .collect();
     ui.set_cloud_cards(ModelRc::from(Rc::new(VecModel::from(cloud_cards))));
-
     ui.set_tasks_summary(format!("{}", tasks.len()).into());
     let task_cards: Vec<TaskCardData> = tasks
         .iter()
@@ -185,13 +168,10 @@ pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut Crud
         .collect();
     ui.set_task_cards(ModelRc::from(Rc::new(VecModel::from(task_cards))));
 }
-
 pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelectionState>>) {
     if let Ok(mut guard) = sel.lock() {
         refresh_crud_views(ui, &ctx, &mut guard);
     }
-
-    // Разблокировка или создание vault.enc
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
@@ -235,11 +215,9 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
             }
         });
     }
-
     bind_cloud_modal_callbacks(ui, Arc::clone(&ctx), Arc::clone(&sel));
     crate::task_crud::bind_task_modal_callbacks(ui, ctx, sel);
 }
-
 fn reset_cloud_modal(win: &MainWindow, name: &str, kind_idx: i32) {
     win.set_cloud_modal_is_new(true);
     win.set_cloud_name_input(name.into());
@@ -250,7 +228,6 @@ fn reset_cloud_modal(win: &MainWindow, name: &str, kind_idx: i32) {
     win.set_cloud_route_idx(0);
     win.set_cloud_modal_open(true);
 }
-
 fn bind_cloud_modal_callbacks(
     ui: &MainWindow,
     ctx: Arc<AppContext>,
@@ -375,6 +352,35 @@ fn bind_cloud_modal_callbacks(
         ui.on_cycle_cloud_route(move || {
             if let Some(win) = weak.upgrade() {
                 win.set_cloud_route_idx((win.get_cloud_route_idx() + 1) % 4);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_test_cloud(move || {
+            let Some(win) = weak.upgrade() else { return };
+            let kind = cloud_kind_from_idx(win.get_cloud_kind_idx());
+            let url = win.get_cloud_url_input().to_string();
+            let user = win.get_cloud_user_input().to_string();
+            let secret = win.get_cloud_secret_input().to_string();
+            win.set_cloud_test_status("".into());
+            crate::cloud_actions::spawn_modal_cloud_test(
+                weak.clone(),
+                Arc::clone(&c),
+                kind,
+                url,
+                user,
+                secret,
+            );
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_test_cloud_card(move |id_str| {
+            if let Ok(id) = Uuid::parse_str(id_str.as_str()) {
+                crate::cloud_actions::spawn_cloud_card_test(weak.clone(), Arc::clone(&c), id);
             }
         });
     }

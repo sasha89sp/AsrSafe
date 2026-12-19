@@ -56,13 +56,37 @@ pub fn map_errno_to_error(errno: i32, context: &str) -> CloudError {
     }
 }
 
+/// Очищает и нормализует значение cookie ndus для TeraBox:
+/// удаляет префикс "ndus=", кавычки, пробелы и извлекает ndus из полной строки Cookie.
+pub fn sanitize_ndus_cookie(raw: &str) -> String {
+    let mut s = raw.trim();
+    if let Some(stripped) = s.strip_prefix("ndus=") {
+        s = stripped.trim();
+    }
+    if s.contains(';') {
+        for part in s.split(';') {
+            let p = part.trim();
+            if let Some(val) = p.strip_prefix("ndus=") {
+                s = val.trim();
+                break;
+            }
+        }
+    }
+    s.trim_matches('"').trim_matches('\'').trim().to_string()
+}
+
 /// Извлекает `jsToken` из HTML-страницы `/main` TeraBox.
 pub fn extract_js_token(html: &str) -> Option<String> {
     let markers = [
         ("fn%28%22", "%22%29"),
         ("fn(\"", "\")"),
+        ("fn('", "')"),
         ("\"jsToken\":\"", "\""),
+        ("'jsToken':'", "'"),
         ("jsToken = '", "'"),
+        ("jsToken = \"", "\""),
+        ("jsToken=\"", "\""),
+        ("jsToken='", "'"),
     ];
     for (start_pat, end_pat) in markers {
         if let Some(idx) = html.find(start_pat) {
