@@ -112,7 +112,12 @@ pub async fn wait_if_paused_or_game(
             return true;
         }
         push_running_state(weak, true, true);
-        tokio::time::sleep(Duration::from_millis(if game && !manual { 1500 } else { 250 })).await;
+        tokio::time::sleep(Duration::from_millis(if game && !manual {
+            1500
+        } else {
+            250
+        }))
+        .await;
     }
 }
 
@@ -160,7 +165,10 @@ mod tests {
 
     #[test]
     fn sanitizes_windows_usb_folder_names() {
-        assert_eq!(sanitize_path_segment("Docs: 2026/Work*? "), "Docs_ 2026_Work__");
+        assert_eq!(
+            sanitize_path_segment("Docs: 2026/Work*? "),
+            "Docs_ 2026_Work__"
+        );
         assert_eq!(sanitize_path_segment("..."), "task");
         assert_eq!(sanitize_path_segment("Фото"), "Фото");
     }

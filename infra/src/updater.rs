@@ -2,7 +2,6 @@
 //! нормализация `owner/repo`, канал пререлизов, подбор ассета по ОС и архитектуре,
 //! обязательный `checksums.txt`, потоковая загрузка в `.part` с SHA-256 и `sync_all()`.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -104,7 +103,10 @@ pub fn normalize_github_repo(raw: &str) -> Result<Option<(String, String)>, Upda
             break;
         }
     }
-    let s = s.trim_matches('/').trim_end_matches(".git").trim_matches('/');
+    let s = s
+        .trim_matches('/')
+        .trim_end_matches(".git")
+        .trim_matches('/');
     let mut parts = s.split('/');
     let (Some(owner), Some(repo), None) = (parts.next(), parts.next(), parts.next()) else {
         return Err(UpdaterError::InvalidRepo(raw.to_string()));
@@ -277,7 +279,11 @@ pub fn select_platform_asset_for_arch<'a>(
                     && n.contains("windows")
                     && (n.contains("x64") || n.contains("x86_64"))
             })
-            .or_else(|| assets.iter().find(|a| a.name.to_ascii_lowercase().ends_with(".exe")));
+            .or_else(|| {
+                assets
+                    .iter()
+                    .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
+            });
     }
     if os.contains("macos") || os.contains("darwin") {
         let arch_tag = if is_arm64 { "arm64" } else { "x64" };

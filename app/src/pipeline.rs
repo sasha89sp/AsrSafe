@@ -81,8 +81,13 @@ pub fn spawn_backup_pipeline(
                 .into_iter()
                 .find(|t| t.id == task_id);
             let clouds = st.list_clouds().unwrap_or_default();
-            let prev = st.load_index_cache(&task_id.to_string()).unwrap_or_default();
-            let settings = st.load_settings(&ctx.device_id).map(|v| v.value).unwrap_or_default();
+            let prev = st
+                .load_index_cache(&task_id.to_string())
+                .unwrap_or_default();
+            let settings = st
+                .load_settings(&ctx.device_id)
+                .map(|v| v.value)
+                .unwrap_or_default();
             let checkpoint = st.load_checkpoint(&task_id.to_string()).ok().flatten();
             (task, clouds, prev, settings, checkpoint)
         };
@@ -110,7 +115,11 @@ pub fn spawn_backup_pipeline(
         let effective_limit = task.upload_limit_mb_s.or(settings.upload_limit_mb_s);
 
         if !wait_delayed_start(&weak, &ctx.cancel_flag, settings.delayed_start_minutes).await {
-            push_mini_log(&weak, &mut mini_log, "[WARN] Отложенный старт отменён".into());
+            push_mini_log(
+                &weak,
+                &mut mini_log,
+                "[WARN] Отложенный старт отменён".into(),
+            );
             push_running_state(&weak, false, false);
             return;
         }
@@ -144,7 +153,11 @@ pub fn spawn_backup_pipeline(
             return;
         }
 
-        push_mini_log(&weak, &mut mini_log, format!("[OK] Старт задачи «{}»", task.name));
+        push_mini_log(
+            &weak,
+            &mut mini_log,
+            format!("[OK] Старт задачи «{}»", task.name),
+        );
         let excludes = ExcludeRules::new(&task.excludes);
         let scan_root = source_path.clone();
         let files = tokio::task::spawn_blocking(move || scan_directory(&scan_root, &excludes))
@@ -193,7 +206,10 @@ pub fn spawn_backup_pipeline(
             push_mini_log(
                 &weak,
                 &mut mini_log,
-                format!("[OK] Докачка по чекпоинту с пакета {}/{total}", start_idx + 1),
+                format!(
+                    "[OK] Докачка по чекпоинту с пакета {}/{total}",
+                    start_idx + 1
+                ),
             );
         }
 
@@ -364,7 +380,11 @@ pub fn spawn_backup_pipeline(
                 break;
             }
             let out_zip = ctx.paths.tmp_chunks_dir.join(&batch.archive_name);
-            let rels: Vec<String> = batch.files.iter().map(|f| f.relative_path.clone()).collect();
+            let rels: Vec<String> = batch
+                .files
+                .iter()
+                .map(|f| f.relative_path.clone())
+                .collect();
             let src_clone = source_path.clone();
             let zip_clone = out_zip.clone();
             let pwd_clone = archive_pwd.clone();

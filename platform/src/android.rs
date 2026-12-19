@@ -150,8 +150,7 @@ pub fn wait_for_pid_exit(pid: u32, max_wait_ms: u32) {
     if pid == 0 || pid == std::process::id() {
         return;
     }
-    let deadline =
-        std::time::Instant::now() + std::time::Duration::from_millis(max_wait_ms as u64);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(max_wait_ms as u64);
     let proc_dir = PathBuf::from(format!("/proc/{pid}"));
     while proc_dir.exists() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(50));

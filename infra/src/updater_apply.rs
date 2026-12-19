@@ -271,7 +271,10 @@ mod tests {
     fn parses_wait_pid_arg_only_after_update() {
         let s = |v: &[&str]| v.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         assert_eq!(parse_wait_pid_arg(&s(&["AsrSafe.exe"])), None);
-        assert_eq!(parse_wait_pid_arg(&s(&["AsrSafe.exe", "--wait-pid", "1234"])), None);
+        assert_eq!(
+            parse_wait_pid_arg(&s(&["AsrSafe.exe", "--wait-pid", "1234"])),
+            None
+        );
         assert_eq!(
             parse_wait_pid_arg(&s(&["AsrSafe.exe", "--after-update", "--wait-pid", "0"])),
             None

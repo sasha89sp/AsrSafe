@@ -132,11 +132,8 @@ pub async fn run_full_backup_blocking(ctx: Arc<AppContext>) -> Result<String, St
         .await
         {
             Ok(src) => {
-                let _ = record_source_archive_in_manifest(
-                    &backup_dir,
-                    &mut manifest,
-                    &src.file_name,
-                );
+                let _ =
+                    record_source_archive_in_manifest(&backup_dir, &mut manifest, &src.file_name);
                 format!(
                     "исходники GitHub: OK ({}, {:.1} КБ)",
                     src.branch,
@@ -158,7 +155,7 @@ pub async fn run_full_backup_blocking(ctx: Arc<AppContext>) -> Result<String, St
                     .filter(|c| c.kind == CloudProviderKind::WebDav && c.enabled)
                     .collect();
                 preferred
-                    .and_then(|id| enabled.iter().find(|c| c.id == id).cloned())
+                    .and_then(|id| enabled.iter().find(|c| c.id.to_string() == id).cloned())
                     .or_else(|| enabled.into_iter().next())
             })
         });
@@ -194,17 +191,17 @@ pub async fn run_full_backup_blocking(ctx: Arc<AppContext>) -> Result<String, St
         next_s.last_backup_at = Some(Utc::now().to_rfc3339());
         next_ver.update(next_s, &ctx.device_id);
         let _ = store.save_settings(&next_ver);
-        let _ = save_settings_json_atomic(
-            &ctx.paths.data_dir.join("settings.json"),
-            &next_ver.value,
-        );
+        let _ =
+            save_settings_json_atomic(&ctx.paths.data_dir.join("settings.json"), &next_ver.value);
     }
 
     let name = backup_dir
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("backup");
-    Ok(format!("Бэкап {name} создан • {source_note} • {webdav_note}"))
+    Ok(format!(
+        "Бэкап {name} создан • {source_note} • {webdav_note}"
+    ))
 }
 
 pub fn spawn_scheduled_backup_if_due(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
@@ -318,6 +315,7 @@ pub fn bind_backups(ui: &MainWindow, ctx: Arc<AppContext>) {
             );
             let w = weak.clone();
             let c2 = Arc::clone(&c);
+            let c_label = Arc::clone(&c);
             c.runtime.spawn(async move {
                 let res = tokio::task::spawn_blocking(move || {
                     let store = c2.store.lock().map_err(|_| "SQLite занята".to_string())?;
@@ -342,7 +340,6 @@ pub fn bind_backups(ui: &MainWindow, ctx: Arc<AppContext>) {
                 .map_err(|e| e.to_string())
                 .and_then(|r| r);
 
-                let c_label = Arc::clone(&c);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = w.upgrade() {
                         match res {

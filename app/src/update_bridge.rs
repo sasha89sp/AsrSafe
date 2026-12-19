@@ -107,12 +107,14 @@ async fn perform_update_check(
             checksums_asset,
             ..
         }) => {
-            let ch = if prerelease { " (пререлиз)" } else { "" };
+            let ch = if prerelease {
+                " (пререлиз)"
+            } else {
+                ""
+            };
             let ready = asset.is_some() && checksums_asset.is_some();
             let note = if ready {
-                format!(
-                    "Доступно обновление {latest_version}{ch}. Нажмите «Скачать обновление»."
-                )
+                format!("Доступно обновление {latest_version}{ch}. Нажмите «Скачать обновление».")
             } else if asset.is_some() {
                 format!(
                     "Найдена {latest_version}{ch}, но в релизе нет checksums.txt (отмена загрузки)."
@@ -368,8 +370,7 @@ pub fn bind_updates(ui: &MainWindow, ctx: Arc<AppContext>) {
 
                 // 3. Применение обновления по правилам ОС
                 let applied =
-                    tokio::task::spawn_blocking(move || apply_downloaded_update(&downloaded))
-                        .await;
+                    tokio::task::spawn_blocking(move || apply_downloaded_update(&downloaded)).await;
 
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(u) = w.upgrade() {

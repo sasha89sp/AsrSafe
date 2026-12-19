@@ -19,7 +19,7 @@ pub fn enabled_webdav_clouds(ctx: &AppContext) -> Vec<(String, String)> {
         .map(|list| {
             list.into_iter()
                 .filter(|c| c.kind == CloudProviderKind::WebDav && c.enabled)
-                .map(|c| (c.id, c.name))
+                .map(|c| (c.id.to_string(), c.name))
                 .collect()
         })
         .unwrap_or_default()
