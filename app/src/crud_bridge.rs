@@ -306,7 +306,8 @@ fn bind_cloud_modal_callbacks(
                         if let Some(win) = w.upgrade() {
                             win.set_cloud_url_input(path.as_str().into());
                             let cur_name = win.get_cloud_name_input();
-                            if cur_name.trim().is_empty() || cur_name == "Папка / Флешка" {
+                            if cur_name.trim().is_empty() || cur_name == "Папка / Флешка"
+                            {
                                 let folder_name = std::path::Path::new(&path)
                                     .file_name()
                                     .and_then(|s| s.to_str())
@@ -345,13 +346,12 @@ fn bind_cloud_modal_callbacks(
                 g.editing_new_cloud = false;
                 g.active_cloud_id = Some(id);
             }
-            let display_url = if acc.kind == CloudProviderKind::LocalUsb
-                && acc.endpoint_url.trim().is_empty()
-            {
-                acc.root_folder
-            } else {
-                acc.endpoint_url
-            };
+            let display_url =
+                if acc.kind == CloudProviderKind::LocalUsb && acc.endpoint_url.trim().is_empty() {
+                    acc.root_folder
+                } else {
+                    acc.endpoint_url
+                };
             win.set_cloud_modal_is_new(false);
             win.set_cloud_name_input(acc.name.into());
             win.set_cloud_kind_idx(cloud_kind_to_idx(acc.kind));
