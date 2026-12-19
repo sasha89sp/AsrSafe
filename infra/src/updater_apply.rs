@@ -20,7 +20,7 @@ pub fn validate_pe_header(path: &Path) -> Result<(), UpdaterError> {
     let mut f = std::fs::File::open(path)?;
     let mut magic = [0u8; 2];
     f.read_exact(&mut magic)?;
-    if magic != [b'M', b'Z'] {
+    if magic != *b"MZ" {
         return Err(UpdaterError::ApplyFailed(
             "Файл обновления Windows не содержит заголовок PE (MZ).".to_string(),
         ));

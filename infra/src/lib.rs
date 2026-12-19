@@ -29,7 +29,7 @@ pub use explorer::{
 pub use full_backup::{
     create_full_backup, create_pre_upgrade_backup, is_scheduled_backup_due, is_version_upgrade,
     list_local_backups, restore_full_backup, BackupEntryInfo, BackupManifest, FullBackupError,
-    FullBackupOptions,
+    FullBackupOptions, RestoreBackupPaths,
 };
 pub use logging::init_logging;
 pub use metrics::{BottleneckAnalyzer, MetricsSnapshot, SLOW_OP_THRESHOLD_MS};

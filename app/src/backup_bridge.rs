@@ -11,6 +11,7 @@ use asrsafe_infra::full_backup::{
     check_free_disk_space, create_full_backup, create_pre_upgrade_backup, is_scheduled_backup_due,
     is_version_upgrade, list_local_backups, load_settings_json, record_source_archive_in_manifest,
     restore_full_backup, save_settings_json_atomic, upload_backup_dir_to_cloud, FullBackupOptions,
+    RestoreBackupPaths,
 };
 use asrsafe_infra::github_source::download_github_source_zip;
 use asrsafe_platform::PlatformPaths;
@@ -326,13 +327,16 @@ pub fn bind_backups(ui: &MainWindow, ctx: Arc<AppContext>) {
                         .load_settings(&c2.device_id)
                         .map(|v| v.value)
                         .unwrap_or_default();
+                    let paths = RestoreBackupPaths {
+                        data_dir: &c2.paths.data_dir,
+                        backups_dir: &c2.paths.backups_dir,
+                        db_path: &c2.paths.db_path,
+                        vault_path: &c2.paths.vault_path,
+                    };
                     restore_full_backup(
                         &target_dir,
                         &store,
-                        &c2.paths.data_dir,
-                        &c2.paths.backups_dir,
-                        &c2.paths.db_path,
-                        &c2.paths.vault_path,
+                        &paths,
                         &cur_s,
                         &c2.device_id,
                         app_version(),

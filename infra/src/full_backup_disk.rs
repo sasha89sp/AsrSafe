@@ -6,6 +6,15 @@ use std::path::{Path, PathBuf};
 use super::FullBackupError;
 use crate::db::SqliteStore;
 
+/// Пути к каталогам и файлам хранилища при операции восстановления бэкапа.
+#[derive(Debug, Clone, Copy)]
+pub struct RestoreBackupPaths<'a> {
+    pub data_dir: &'a Path,
+    pub backups_dir: &'a Path,
+    pub db_path: &'a Path,
+    pub vault_path: &'a Path,
+}
+
 /// Проверяет свободное место на разделе (если ОС предоставляет данные через `sysinfo`).
 pub fn check_free_disk_space(
     target_dir: &Path,

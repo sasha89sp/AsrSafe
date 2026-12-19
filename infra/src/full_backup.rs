@@ -43,6 +43,7 @@ mod disk;
 
 pub use disk::{
     apply_pending_db_restore_if_exists, check_free_disk_space, pending_db_restore_path,
+    RestoreBackupPaths,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -259,20 +260,23 @@ pub fn create_full_backup(
         for entry in entries.flatten() {
             let p = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
-            if p.is_file() && name.ends_with(".json") && name != "settings.json" {
-                if std::fs::copy(&p, dir.join(&name)).is_ok() {
-                    files.push(name);
-                }
+            if p.is_file()
+                && name.ends_with(".json")
+                && name != "settings.json"
+                && std::fs::copy(&p, dir.join(&name)).is_ok()
+            {
+                files.push(name);
             }
         }
     }
 
     let mut includes_secrets = false;
-    if opts.include_secrets && vault_path.is_file() {
-        if std::fs::copy(vault_path, dir.join("secrets.enc")).is_ok() {
-            files.push("secrets.enc".to_string());
-            includes_secrets = true;
-        }
+    if opts.include_secrets
+        && vault_path.is_file()
+        && std::fs::copy(vault_path, dir.join("secrets.enc")).is_ok()
+    {
+        files.push("secrets.enc".to_string());
+        includes_secrets = true;
     }
 
     let mut includes_binary = false;
@@ -359,10 +363,7 @@ pub fn list_local_backups(backups_dir: &Path) -> Vec<BackupEntryInfo> {
 pub fn restore_full_backup(
     backup_dir: &Path,
     store: &SqliteStore,
-    data_dir: &Path,
-    backups_dir: &Path,
-    db_path: &Path,
-    vault_path: &Path,
+    paths: &RestoreBackupPaths<'_>,
     current_settings: &AppSettings,
     device_id: &str,
     app_version: &str,
@@ -379,9 +380,9 @@ pub fn restore_full_backup(
     // Страховочный бэкап перед перезаписью
     let _ = create_full_backup(
         store,
-        data_dir,
-        backups_dir,
-        vault_path,
+        paths.data_dir,
+        paths.backups_dir,
+        paths.vault_path,
         current_settings,
         &FullBackupOptions {
             app_version: app_version.to_string(),
@@ -395,7 +396,7 @@ pub fn restore_full_backup(
         let raw = std::fs::read_to_string(backup_dir.join("settings.json"))?;
         let parsed: AppSettings = serde_json::from_str(&raw)?;
         let bytes = serde_json::to_vec_pretty(&parsed)?;
-        write_atomic_bytes(&data_dir.join("settings.json"), &bytes)?;
+        write_atomic_bytes(&paths.data_dir.join("settings.json"), &bytes)?;
         restored_settings = Some(parsed);
     }
 
@@ -408,24 +409,24 @@ pub fn restore_full_backup(
                 && name != "settings.json"
                 && name != "manifest.json"
             {
-                let _ = std::fs::copy(&p, data_dir.join(&name));
+                let _ = std::fs::copy(&p, paths.data_dir.join(&name));
             }
         }
     }
 
     let sec_src = backup_dir.join("secrets.enc");
     if sec_src.is_file() {
-        let _ = std::fs::copy(&sec_src, vault_path);
+        let _ = std::fs::copy(&sec_src, paths.vault_path);
     }
 
     if has_db {
         let src_db = backup_dir.join("app_data.db");
         let db_size = std::fs::metadata(&src_db).map(|m| m.len()).unwrap_or(0);
-        check_free_disk_space(data_dir, db_size.saturating_add(8 * 1024 * 1024))?;
+        check_free_disk_space(paths.data_dir, db_size.saturating_add(8 * 1024 * 1024))?;
         SqliteStore::verify_sqlite_file_integrity(&src_db)
             .map_err(|e| FullBackupError::CorruptBackupDb(e.to_string()))?;
         store.wal_checkpoint_truncate()?;
-        let pending = pending_db_restore_path(db_path);
+        let pending = pending_db_restore_path(paths.db_path);
         let tmp_pending = PathBuf::from(format!("{}.tmp", pending.display()));
         std::fs::copy(&src_db, &tmp_pending)?;
         if pending.exists() {
