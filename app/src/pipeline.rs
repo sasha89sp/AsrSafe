@@ -252,12 +252,21 @@ pub fn spawn_backup_pipeline(
         }
 
         let safe_folder = sanitize_path_segment(&task.name);
-        let usb_target_dir = usb_devices.first().and_then(|u| {
-            let matcher = task.usb_matcher.clone().unwrap_or_default();
-            let mount = PathBuf::from(&u.mount_path);
-            verify_usb_marker(&mount, &matcher).ok()?;
-            Some(mount.join("AsrSafe").join(&safe_folder))
-        });
+        let usb_target_dir = if let Some(c) = cloud.as_ref().filter(|c| c.kind == CloudProviderKind::LocalUsb) {
+            let p = PathBuf::from(&c.root_folder);
+            if p.is_dir() || std::fs::create_dir_all(&p).is_ok() {
+                Some(p)
+            } else {
+                None
+            }
+        } else {
+            usb_devices.first().and_then(|u| {
+                let matcher = task.usb_matcher.clone().unwrap_or_default();
+                let mount = PathBuf::from(&u.mount_path);
+                verify_usb_marker(&mount, &matcher).ok()?;
+                Some(mount.join("AsrSafe").join(&safe_folder))
+            })
+        };
 
         // Слот 2: фоновый загрузчик через ограниченный канал (упаковка N+1 идёт параллельно с N)
         let (tx, mut rx) = mpsc::channel::<PackedBatchJob>(1);
@@ -450,6 +459,11 @@ pub fn spawn_backup_pipeline(
                         &format!("{remote_root}/{README_RESTORE_NAME}"),
                     )
                     .await;
+                }
+                if let Some(usb_dir) = usb_target_dir.as_ref() {
+                    let _ = std::fs::copy(&idx_path, usb_dir.join(INDEX_ZIP_NAME));
+                    let _ = std::fs::copy(&manifest_path, usb_dir.join(MANIFEST_NAME));
+                    let _ = std::fs::copy(&readme_path, usb_dir.join(README_RESTORE_NAME));
                 }
                 if let Ok(st) = ctx.store.lock() {
                     let _ = st.replace_index_cache(&task.id.to_string(), &out.cache_rows);

@@ -5,7 +5,10 @@ use std::sync::{Arc, Mutex};
 use slint::ComponentHandle;
 use uuid::Uuid;
 
-use asrsafe_core::{BackupStrategy, BackupTask, PortablePath, UsbFallbackRule};
+use asrsafe_core::{
+    BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute, PortablePath,
+    UsbFallbackRule,
+};
 
 use crate::crud_bridge::{
     cloud_kind_label, pack_mode_from_idx, pack_mode_to_idx, refresh_crud_views, CrudSelectionState,
@@ -127,6 +130,71 @@ pub fn bind_task_modal_callbacks(
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         let s = Arc::clone(&sel);
+        ui.on_browse_task_target(move || {
+            let runtime = Arc::clone(&c.runtime);
+            let w = weak.clone();
+            let c_task = Arc::clone(&c);
+            let s_task = Arc::clone(&s);
+            runtime.spawn(async move {
+                let picked = tokio::task::spawn_blocking(|| {
+                    asrsafe_platform::pick_folder_dialog("Выберите целевую папку или USB для бэкапа")
+                })
+                .await
+                .ok()
+                .flatten();
+                if let Some(path) = picked {
+                    let target_id = if let Ok(store) = c_task.store.lock() {
+                        let clouds = store.list_clouds().unwrap_or_default();
+                        if let Some(existing) = clouds.iter().find(|cl| {
+                            cl.kind == CloudProviderKind::LocalUsb
+                                && (cl.root_folder == path || cl.endpoint_url == path)
+                        }) {
+                            existing.id
+                        } else {
+                            let folder_name = std::path::Path::new(&path)
+                                .file_name()
+                                .and_then(|name| name.to_str())
+                                .unwrap_or("Папка");
+                            let new_id = Uuid::new_v4();
+                            let new_acc = CloudAccount {
+                                id: new_id,
+                                name: format!("USB ({folder_name})"),
+                                kind: CloudProviderKind::LocalUsb,
+                                endpoint_url: path.clone(),
+                                root_folder: path.clone(),
+                                quota_total_bytes: 0,
+                                quota_used_bytes: 0,
+                                route: NetworkRoute::Direct,
+                                enabled: true,
+                            };
+                            let _ = store.upsert_cloud(&new_acc);
+                            new_id
+                        }
+                    } else {
+                        Uuid::nil()
+                    };
+
+                    let c_ui = Arc::clone(&c_task);
+                    let s_ui = Arc::clone(&s_task);
+                    let p = path.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(win) = w.upgrade() {
+                            if let Ok(mut g) = s_ui.lock() {
+                                g.task_target_cloud_id = Some(target_id);
+                                refresh_crud_views(&win, &c_ui, &mut g);
+                            }
+                            update_target_cloud_label(&win, &c_ui, Some(target_id));
+                            win.set_toast_text(format!("Целевое хранилище: {p}").into());
+                        }
+                    });
+                }
+            });
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        let s = Arc::clone(&sel);
         ui.on_cycle_task_target_cloud(move || {
             let Some(win) = weak.upgrade() else { return };
             let list = c
@@ -137,6 +205,10 @@ pub fn bind_task_modal_callbacks(
                 .unwrap_or_default();
             if list.is_empty() {
                 update_target_cloud_label(&win, &c, None);
+                win.set_toast_text(
+                    "Нет добавленных хранилищ. Нажмите «Обзор» для выбора папки/USB или «+ Облако»"
+                        .into(),
+                );
                 return;
             }
             let next = if let Ok(mut g) = s.lock() {

@@ -14,8 +14,11 @@ export component CloudEditModal inherits Rectangle {
     in-out property <string> secret-input: "";
     in-out property <int> route-idx: 0; // 0=Прямое, 1=HTTP, 2=SOCKS5h, 3=AWG
 
+    in-out property <bool> show-terabox-help: false;
+
     callback cycle-kind();
     callback cycle-route();
+    callback browse-folder();
     callback save-clicked();
     callback delete-clicked();
     callback close-clicked();
@@ -55,20 +58,10 @@ export component CloudEditModal inherits Rectangle {
                     vertical-alignment: center;
                 }
                 Rectangle {
-                    width: 28px;
-                    height: 28px;
-                    border-radius: 6px;
+                    width: 28px; height: 28px; border-radius: 6px;
                     background: close-ta.has-hover ? Theme.bg-hover : transparent;
-                    close-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.close-clicked(); }
-                    }
-                    CloseIcon {
-                        x: 6px;
-                        y: 6px;
-                        size: 16px;
-                        tint: Theme.text-muted;
-                    }
+                    close-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close-clicked(); } }
+                    CloseIcon { x: 6px; y: 6px; size: 16px; tint: Theme.text-muted; }
                 }
             }
 
@@ -80,7 +73,7 @@ export component CloudEditModal inherits Rectangle {
                     Text { text: "Название"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
                     InputField {
                         text <=> root.name-input;
-                        placeholder: "Например: Мой TeraBox 1 ТБ";
+                        placeholder: root.kind-idx == 4 ? "Например: Флешка Kingston" : "Например: Мой TeraBox 1 ТБ";
                     }
                 }
                 VerticalLayout {
@@ -98,19 +91,35 @@ export component CloudEditModal inherits Rectangle {
                 }
             }
 
-            if root.kind-idx == 0 || root.kind-idx == 1 || root.kind-idx == 4 : VerticalLayout {
+            if root.kind-idx == 4 : VerticalLayout {
+                spacing: 4px;
+                Text { text: "Путь к папке / USB-накопителю"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    InputField {
+                        horizontal-stretch: 1;
+                        text <=> root.url-input;
+                        placeholder: "E:\\AsrSafe_Backups или D:\\Архив";
+                    }
+                    ActionButton {
+                        text: "Обзор…";
+                        soft: true;
+                        clicked => { root.browse-folder(); }
+                    }
+                }
+            }
+
+            if root.kind-idx == 0 || root.kind-idx == 1 : VerticalLayout {
                 spacing: 4px;
                 Text {
-                    text: root.kind-idx == 4 ? "Путь к папке / якорь USB"
-                        : (root.kind-idx == 1 ? "Зеркало TeraBox (по умолчанию 1024terabox.com)" : "URL WebDAV-сервера");
+                    text: root.kind-idx == 1 ? "Зеркало TeraBox (по умолчанию 1024terabox.com)" : "URL WebDAV-сервера";
                     color: Theme.text-muted;
                     font-size: 10px;
                     font-weight: 600;
                 }
                 InputField {
                     text <=> root.url-input;
-                    placeholder: root.kind-idx == 4 ? "E:\\AsrSafe_Backups"
-                        : (root.kind-idx == 1 ? "https://www.1024terabox.com" : "https://dav.example.com/backups/");
+                    placeholder: root.kind-idx == 1 ? "https://www.1024terabox.com" : "https://dav.example.com/backups/";
                 }
             }
 
@@ -125,17 +134,41 @@ export component CloudEditModal inherits Rectangle {
 
             if root.kind-idx != 4 : VerticalLayout {
                 spacing: 4px;
-                Text {
-                    text: root.kind-idx == 1 ? "Cookie ndus (шифруется в vault.enc)"
-                        : (root.kind-idx == 0 ? "Пароль приложения WebDAV (vault.enc)" : "OAuth-токен (vault.enc)");
-                    color: Theme.text-muted;
-                    font-size: 10px;
-                    font-weight: 600;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: root.kind-idx == 1 ? "Cookie ndus (шифруется в vault.enc)"
+                            : (root.kind-idx == 0 ? "Пароль приложения WebDAV (vault.enc)" : "OAuth-токен (vault.enc)");
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                        font-weight: 600;
+                    }
+                    if root.kind-idx == 1 : Rectangle {
+                        Text {
+                            text: root.show-terabox-help ? "Скрыть подсказку" : "? Как взять ndus";
+                            color: Theme.accent;
+                            font-size: 10px;
+                            font-weight: 600;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-terabox-help = !root.show-terabox-help; }
+                        }
+                    }
                 }
                 InputField {
                     is-password: true;
                     text <=> root.secret-input;
                     placeholder: root.is-new ? "Вставьте секрет…" : "Оставьте пустым, чтобы не менять";
+                }
+            }
+
+            if root.kind-idx == 1 && root.show-terabox-help : Rectangle {
+                border-radius: 8px; background: Theme.bg-hover; border-width: 1px; border-color: Theme.border; padding: 10px;
+                VerticalLayout {
+                    spacing: 3px;
+                    Text { text: "Инструкция: как скопировать Cookie ndus из браузера"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                    Text { text: "1. Войдите на terabox.com / 1024terabox.com в браузере (Chrome / Edge / Firefox).\n2. Нажмите F12 на странице → вкладка Application (или Хранилище).\n3. В меню слева: Cookies → https://www.terabox.com.\n4. Дважды кликните по значению ndus, скопируйте и вставьте в поле выше."; color: Theme.text-main; font-size: 10px; }
                 }
             }
 
@@ -194,6 +227,7 @@ export component TaskEditModal inherits Rectangle {
     in-out property <bool> usb-fallback: true;
 
     callback browse-source();
+    callback browse-target-folder();
     callback cycle-target-cloud();
     callback cycle-pack();
     callback cycle-strategy();
@@ -236,20 +270,10 @@ export component TaskEditModal inherits Rectangle {
                     vertical-alignment: center;
                 }
                 Rectangle {
-                    width: 28px;
-                    height: 28px;
-                    border-radius: 6px;
+                    width: 28px; height: 28px; border-radius: 6px;
                     background: tclose-ta.has-hover ? Theme.bg-hover : transparent;
-                    tclose-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.close-clicked(); }
-                    }
-                    CloseIcon {
-                        x: 6px;
-                        y: 6px;
-                        size: 16px;
-                        tint: Theme.text-muted;
-                    }
+                    tclose-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close-clicked(); } }
+                    CloseIcon { x: 6px; y: 6px; size: 16px; tint: Theme.text-muted; }
                 }
             }
 
@@ -285,11 +309,21 @@ export component TaskEditModal inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 4px;
-                    Text { text: "Целевое хранилище"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
-                    ActionButton {
-                        text: root.target-cloud-label;
-                        compact: true;
-                        clicked => { root.cycle-target-cloud(); }
+                    Text { text: "Целевое хранилище (облако или USB/диск)"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ActionButton {
+                            horizontal-stretch: 1;
+                            text: root.target-cloud-label;
+                            compact: true;
+                            clicked => { root.cycle-target-cloud(); }
+                        }
+                        ActionButton {
+                            text: "Обзор…";
+                            soft: true;
+                            compact: true;
+                            clicked => { root.browse-target-folder(); }
+                        }
                     }
                 }
                 VerticalLayout {
@@ -367,3 +401,80 @@ export component TaskEditModal inherits Rectangle {
         }
     }
 }
+
+export component StorageHelpModal inherits Rectangle {
+    in-out property <bool> open: false;
+    callback close-clicked();
+
+    visible: root.open;
+    background: #00000099;
+
+    TouchArea { clicked => { root.close-clicked(); } }
+
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: Math.min(root.width - 28px, 520px);
+        height: Math.min(root.height - 28px, h-body.preferred-height + 4px);
+        border-radius: 12px;
+        background: Theme.bg-card;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        clip: true;
+
+        TouchArea {}
+
+        h-body := VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Памятка по хранилищам";
+                    color: Theme.text-main;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: x-ta.has-hover ? Theme.bg-hover : transparent;
+                    x-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close-clicked(); } }
+                    CloseIcon { x: 6px; y: 6px; size: 16px; tint: Theme.text-muted; }
+                }
+            }
+
+            Rectangle {
+                border-radius: 8px; background: Theme.bg-hover; padding: 10px;
+                VerticalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "1. TeraBox (1024 ГБ бесплатно):"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                        Text { text: "• Войдите на terabox.com в браузере → нажмите F12.\n• Вкладка Application (или Хранилище) → Cookies → https://www.terabox.com.\n• Скопируйте значение cookie ndus и вставьте в поле секрета."; color: Theme.text-main; font-size: 10px; }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "2. WebDAV (Яндекс.Диск, Nextcloud, Mail.ru):"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                        Text { text: "• Яндекс: https://webdav.yandex.ru, логин и Пароль приложения.\n• Nextcloud: https://cloud.example.com/remote.php/dav/files/user/."; color: Theme.text-main; font-size: 10px; }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text { text: "3. Локальная папка или USB-накопитель:"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                        Text { text: "• Нажмите «Обзор…» в задаче или «+ Папка / USB» и укажите любую папку.\n• При смене буквы диска AsrSafe найдёт флешку по маркеру .asrbox_target."; color: Theme.text-main; font-size: 10px; }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                ActionButton { text: "Понятно"; primary: true; clicked => { root.close-clicked(); } }
+            }
+        }
+    }
+}
+

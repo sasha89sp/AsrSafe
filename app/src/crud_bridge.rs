@@ -264,6 +264,17 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
     crate::task_crud::bind_task_modal_callbacks(ui, ctx, sel);
 }
 
+fn reset_cloud_modal(win: &MainWindow, name: &str, kind_idx: i32) {
+    win.set_cloud_modal_is_new(true);
+    win.set_cloud_name_input(name.into());
+    win.set_cloud_kind_idx(kind_idx);
+    win.set_cloud_url_input("".into());
+    win.set_cloud_user_input("".into());
+    win.set_cloud_secret_input("".into());
+    win.set_cloud_route_idx(0);
+    win.set_cloud_modal_open(true);
+}
+
 fn bind_cloud_modal_callbacks(
     ui: &MainWindow,
     ctx: Arc<AppContext>,
@@ -278,14 +289,58 @@ fn bind_cloud_modal_callbacks(
                 g.editing_new_cloud = true;
                 g.active_cloud_id = None;
             }
-            win.set_cloud_modal_is_new(true);
-            win.set_cloud_name_input("".into());
-            win.set_cloud_kind_idx(1);
-            win.set_cloud_url_input("".into());
-            win.set_cloud_user_input("".into());
-            win.set_cloud_secret_input("".into());
-            win.set_cloud_route_idx(0);
-            win.set_cloud_modal_open(true);
+            reset_cloud_modal(&win, "", 1);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let s = Arc::clone(&sel);
+        ui.on_open_new_local_storage(move || {
+            let Some(win) = weak.upgrade() else { return };
+            if let Ok(mut g) = s.lock() {
+                g.editing_new_cloud = true;
+                g.active_cloud_id = None;
+            }
+            reset_cloud_modal(&win, "Папка / Флешка", 4);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_open_storage_help(move || {
+            if let Some(win) = weak.upgrade() {
+                win.set_storage_help_open(true);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        ui.on_browse_cloud_folder(move || {
+            let runtime = Arc::clone(&c.runtime);
+            let w = weak.clone();
+            runtime.spawn(async move {
+                let picked = tokio::task::spawn_blocking(|| {
+                    asrsafe_platform::pick_folder_dialog("Выберите папку или USB-накопитель")
+                })
+                .await
+                .ok()
+                .flatten();
+                if let Some(path) = picked {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(win) = w.upgrade() {
+                            win.set_cloud_url_input(path.as_str().into());
+                            let cur_name = win.get_cloud_name_input();
+                            if cur_name.trim().is_empty() || cur_name == "Папка / Флешка" {
+                                let folder_name = std::path::Path::new(&path)
+                                    .file_name()
+                                    .and_then(|s| s.to_str())
+                                    .unwrap_or("USB");
+                                win.set_cloud_name_input(format!("USB ({folder_name})").into());
+                            }
+                        }
+                    });
+                }
+            });
         });
     }
     {
@@ -367,12 +422,17 @@ fn bind_cloud_modal_callbacks(
                     }
                 })
                 .unwrap_or_else(Uuid::new_v4);
+            let root_folder = if kind == CloudProviderKind::LocalUsb && !url.is_empty() {
+                url.clone()
+            } else {
+                "/AsrSafe".to_string()
+            };
             let account = CloudAccount {
                 id,
                 name: name.clone(),
                 kind,
                 endpoint_url: url,
-                root_folder: "/AsrSafe".to_string(),
+                root_folder,
                 quota_total_bytes: 0,
                 quota_used_bytes: 0,
                 route,

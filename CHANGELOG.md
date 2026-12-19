@@ -10,6 +10,9 @@
 - Исправлена ошибка сборки Slint CI (`clip: true;` удалено из `Flickable` во всех 5 вкладках).
 - Добавлены настоящее ожидание `--wait-pid` (Win32 `OpenProcess` + `WaitForSingleObject`, `/proc/<pid>` на Linux/Android), нативный Android APK-установщик (`AsrSafeApkProvider` + `AsrSafeApkInstaller`), опциональная подпись релизов в CI (Windows Authenticode / macOS Developer ID + notarization) и явный выбор аккаунта WebDAV для полного бэкапа.
 - Усилена надёжность и скорость: безопасное отложенное восстановление SQLite (`.pending_restore` + `integrity_check` + проверка свободного места), неблокирующий `tokio::fs` и retry/backoff в загрузчиках, параллельный 2-слотовый конвейер очереди с докачкой по чекпоинтам, санитизацией USB-путей, гарантированным снятием `.asrbox.lock`, Wake Lock, отложенным стартом, автопаузой для игр и лимитом скорости, синхронизация `settings.json`, переключатель `read_only_mode` и кнопка запроса прав Контакты/SMS/Звонки на Android.
+- Мгновенный выбор папок и файлов на Windows (`platform/src/windows.rs`): переход на прямой вызов Win32 C API (`SHBrowseForFolderW`, `SHGetPathFromIDListW`, `GetOpenFileNameW` через `shell32.dll`, `ole32.dll`, `comdlg32.dll`), устранена 2–3-секундная задержка от вызова `powershell.exe`.
+- Поддержка произвольного локального и USB-хранилища: добавлена кнопка «Обзор…» для целевого хранилища в диалоге создания/редактирования задачи, кнопка «+ Папка / USB» на главной вкладке, автоматическая привязка к `CloudProviderKind::LocalUsb` и запись архивов/index/manifest/README прямо в выбранную папку в `pipeline.rs`.
+- Интерактивные инструкции по хранилищам: добавлена подсказка `? Как взять ndus` в форму TeraBox с пошаговой 4-этапной инструкцией (F12 → Application → Cookies → ndus) и модальное окно `StorageHelpModal` (`? Справка` рядом с заголовком Хранилищ) с памятками по TeraBox, WebDAV и локальным дискам.
 
 ## [1.0.0] - 2026-12-18
 ### Добавлено (Этап 1 — Ядро, База, Диагностика и CI)

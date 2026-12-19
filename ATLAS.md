@@ -127,7 +127,7 @@
 │       ├── pipeline_ops.rs         # Санитизация USB, WakeGuard, игры, отложенный старт, retry, лимит
 │       ├── pipeline_ui.rs          # Обновление UI очереди (2 слота, ETA, буфер, мини-лог, питание)
 │       ├── settings_bridge.rs      # Загрузка/сохранение настроек Windows, rev #N, .asrbox.lock, .conf
-│       ├── task_crud.rs            # Модальный CRUD задач и нативный выбор исходной папки
+│       ├── task_crud.rs            # Модальный CRUD задач, нативный выбор исходной папки и целевого USB
 │       ├── ui_bridge.rs            # Оркестратор связки Slint ↔ Tokio (фильтры, диагностика, телефон)
 │       ├── update_bridge.rs        # Тихая проверка (+2.5с), двухшаговое обновление, WAL checkpoint
 │       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, лог)
@@ -155,7 +155,7 @@
     ├── strings.slint               # Строки локализации (ru / en)
     ├── widgets.slint               # FluentCard, ActionButton, InputField (placeholder), ToggleRow, MetricTile
     ├── sidebar.slint               # TopToolbar (36px) и SidebarPanel (векторные иконки, компактный путь)
-    ├── sync_modals.slint           # Модальные окна CloudEditModal и TaskEditModal
+    ├── sync_modals.slint           # Модальные окна CloudEditModal (ndus подсказка), TaskEditModal, StorageHelpModal
     ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар с CPU/rev/питанием, диалог старта
     ├── android_backup_panel.slint  # Панель «Бэкап этого телефона» (только Android)
     ├── phone_panel.slint           # Компактная панель «Бэкап Android» (MTP/ADB/LAN, Windows)

@@ -3,17 +3,9 @@
 import { Theme } from "theme.slint";
 import { CloudCardData, TaskCardData } from "types.slint";
 import { CloudIcon, LockIcon, UsbIcon } from "icons.slint";
-import {
-    ActionButton,
-    FluentCard,
-    InputField,
-    RouteChip,
-    SectionHeader,
-    StatusBadge,
-    StatusDot,
-} from "widgets.slint";
+import { ActionButton, FluentCard, InputField, RouteChip, SectionHeader, StatusBadge, StatusDot } from "widgets.slint";
 import { PhoneBackupPanel } from "phone_panel.slint";
-import { CloudEditModal, TaskEditModal } from "sync_modals.slint";
+import { CloudEditModal, TaskEditModal, StorageHelpModal } from "sync_modals.slint";
 
 export component TabSync inherits Rectangle {
     in property <bool> is-windows: true;
@@ -63,20 +55,25 @@ export component TabSync inherits Rectangle {
     in-out property <string> task-rotation-pct-input: "50";
     in-out property <string> task-limit-mb-input: "0";
     in-out property <bool> task-usb-fallback: true;
+    in-out property <bool> storage-help-open: false;
 
     callback run-backup-clicked();
     callback run-task-clicked(string);
     callback check-usb-clicked();
     callback unlock-vault(string);
     callback open-new-cloud();
+    callback open-new-local-storage();
+    callback open-storage-help();
     callback edit-cloud(string);
     callback cycle-cloud-kind();
     callback cycle-cloud-route();
+    callback browse-cloud-folder();
     callback save-cloud();
     callback delete-cloud();
     callback open-new-task();
     callback edit-task(string);
     callback browse-task-source();
+    callback browse-task-target();
     callback cycle-task-target-cloud();
     callback cycle-task-pack();
     callback cycle-task-strategy();
@@ -123,6 +120,11 @@ export component TabSync inherits Rectangle {
                             text: "Обновить USB";
                             compact: true;
                             clicked => { root.check-usb-clicked(); }
+                        }
+                        ActionButton {
+                            text: "+ Папка/USB";
+                            compact: true;
+                            clicked => { root.open-new-local-storage(); }
                         }
                         ActionButton {
                             text: "+ Облако";
@@ -207,10 +209,19 @@ export component TabSync inherits Rectangle {
                 // Облачные хранилища и локальный USB
                 SectionHeader {
                     title: "ХРАНИЛИЩА (" + root.clouds-summary + ")";
-                    StatusBadge {
-                        text: root.usb-connected ? ("USB: " + root.usb-status-text) : "USB: не найдена";
-                        bg: root.usb-connected ? Theme.success-soft : Theme.bg-hover;
-                        fg: root.usb-connected ? Theme.success : Theme.text-muted;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ActionButton {
+                            text: "? Справка";
+                            compact: true;
+                            soft: true;
+                            clicked => { root.open-storage-help(); }
+                        }
+                        StatusBadge {
+                            text: root.usb-connected ? ("USB: " + root.usb-status-text) : "USB: не найдена";
+                            bg: root.usb-connected ? Theme.success-soft : Theme.bg-hover;
+                            fg: root.usb-connected ? Theme.success : Theme.text-muted;
+                        }
                     }
                 }
 
@@ -234,10 +245,18 @@ export component TabSync inherits Rectangle {
                                 wrap: word-wrap;
                             }
                         }
-                        ActionButton {
-                            text: "+ Добавить облако";
-                            soft: true;
-                            clicked => { root.open-new-cloud(); }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            ActionButton {
+                                text: "+ Папка / USB";
+                                soft: true;
+                                clicked => { root.open-new-local-storage(); }
+                            }
+                            ActionButton {
+                                text: "+ Добавить облако";
+                                soft: true;
+                                clicked => { root.open-new-cloud(); }
+                            }
                         }
                     }
                 }
@@ -410,16 +429,11 @@ export component TabSync inherits Rectangle {
 
                 // Только Windows: бэкап Android
                 if root.is-windows : PhoneBackupPanel {
-                    status-text: root.phone-status-text;
-                    diag-note: root.phone-diag-note;
-                    lan-status-text: root.lan-status-text;
-                    device-connected: root.phone-connected;
-                    cat-photos <=> root.phone-cat-photos;
-                    cat-docs <=> root.phone-cat-docs;
-                    cat-messengers <=> root.phone-cat-messengers;
-                    max-mode-adb <=> root.phone-adb-mode;
-                    cat-apks <=> root.phone-cat-apks;
-                    allow-root <=> root.phone-allow-root;
+                    status-text: root.phone-status-text; diag-note: root.phone-diag-note;
+                    lan-status-text: root.lan-status-text; device-connected: root.phone-connected;
+                    cat-photos <=> root.phone-cat-photos; cat-docs <=> root.phone-cat-docs;
+                    cat-messengers <=> root.phone-cat-messengers; max-mode-adb <=> root.phone-adb-mode;
+                    cat-apks <=> root.phone-cat-apks; allow-root <=> root.phone-allow-root;
                     wireless-addr <=> root.phone-wireless-addr;
                     scan-clicked => { root.phone-scan(); }
                     connect-wireless-clicked => { root.phone-connect-wireless(); }
@@ -432,8 +446,7 @@ export component TabSync inherits Rectangle {
     }
 
     CloudEditModal {
-        width: root.width;
-        height: root.height;
+        width: root.width; height: root.height;
         open <=> root.cloud-modal-open;
         is-new: root.cloud-modal-is-new;
         name-input <=> root.cloud-name-input;
@@ -444,14 +457,14 @@ export component TabSync inherits Rectangle {
         route-idx <=> root.cloud-route-idx;
         cycle-kind => { root.cycle-cloud-kind(); }
         cycle-route => { root.cycle-cloud-route(); }
+        browse-folder => { root.browse-cloud-folder(); }
         save-clicked => { root.save-cloud(); }
         delete-clicked => { root.delete-cloud(); }
         close-clicked => { root.cloud-modal-open = false; }
     }
 
     TaskEditModal {
-        width: root.width;
-        height: root.height;
+        width: root.width; height: root.height;
         open <=> root.task-modal-open;
         is-new: root.task-modal-is-new;
         name-input <=> root.task-name-input;
@@ -464,11 +477,18 @@ export component TabSync inherits Rectangle {
         limit-mb-input <=> root.task-limit-mb-input;
         usb-fallback <=> root.task-usb-fallback;
         browse-source => { root.browse-task-source(); }
+        browse-target-folder => { root.browse-task-target(); }
         cycle-target-cloud => { root.cycle-task-target-cloud(); }
         cycle-pack => { root.cycle-task-pack(); }
         cycle-strategy => { root.cycle-task-strategy(); }
         save-clicked => { root.save-task(); }
         delete-clicked => { root.delete-task(); }
         close-clicked => { root.task-modal-open = false; }
+    }
+
+    StorageHelpModal {
+        width: root.width; height: root.height;
+        open <=> root.storage-help-open;
+        close-clicked => { root.storage-help-open = false; }
     }
 }

@@ -158,6 +158,7 @@ export component MainWindow inherits Window {
     in-out property <string> task-rotation-pct-input: "50";
     in-out property <string> task-limit-mb-input: "0";
     in-out property <bool> task-usb-fallback: true;
+    in-out property <bool> storage-help-open: false;
 
     in property <string> live-log-text: "Загрузка последних записей…";
     in-out property <int> log-filter-idx: 0;
@@ -210,14 +211,18 @@ export component MainWindow inherits Window {
     callback disconnect-awg();
     callback unlock-vault(string);
     callback open-new-cloud();
+    callback open-new-local-storage();
+    callback open-storage-help();
     callback edit-cloud(string);
     callback cycle-cloud-kind();
     callback cycle-cloud-route();
+    callback browse-cloud-folder();
     callback save-cloud();
     callback delete-cloud();
     callback open-new-task();
     callback edit-task(string);
     callback browse-task-source();
+    callback browse-task-target();
     callback cycle-task-target-cloud();
     callback cycle-task-pack();
     callback cycle-task-strategy();
@@ -293,15 +298,21 @@ export component MainWindow inherits Window {
                     task-strategy-idx <=> root.task-strategy-idx; task-split-mb-input <=> root.task-split-mb-input;
                     task-rotation-pct-input <=> root.task-rotation-pct-input;
                     task-limit-mb-input <=> root.task-limit-mb-input; task-usb-fallback <=> root.task-usb-fallback;
+                    storage-help-open <=> root.storage-help-open;
                     run-backup-clicked => { root.active-tab = 1; root.start-queue(); }
                     run-task-clicked(id) => { root.active-tab = 1; root.run-task(id); }
                     check-usb-clicked => { root.check-usb(); }
                     unlock-vault(pwd) => { root.unlock-vault(pwd); }
-                    open-new-cloud => { root.open-new-cloud(); } edit-cloud(id) => { root.edit-cloud(id); }
+                    open-new-cloud => { root.open-new-cloud(); }
+                    open-new-local-storage => { root.open-new-local-storage(); }
+                    open-storage-help => { root.open-storage-help(); }
+                    edit-cloud(id) => { root.edit-cloud(id); }
                     cycle-cloud-kind => { root.cycle-cloud-kind(); } cycle-cloud-route => { root.cycle-cloud-route(); }
+                    browse-cloud-folder => { root.browse-cloud-folder(); }
                     save-cloud => { root.save-cloud(); } delete-cloud => { root.delete-cloud(); }
                     open-new-task => { root.open-new-task(); } edit-task(id) => { root.edit-task(id); }
                     browse-task-source => { root.browse-task-source(); }
+                    browse-task-target => { root.browse-task-target(); }
                     cycle-task-target-cloud => { root.cycle-task-target-cloud(); }
                     cycle-task-pack => { root.cycle-task-pack(); } cycle-task-strategy => { root.cycle-task-strategy(); }
                     save-task => { root.save-task(); } delete-task => { root.delete-task(); }
