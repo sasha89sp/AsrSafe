@@ -1,5 +1,16 @@
 # CHANGELOG.md — История версий AsrSafe
 
+## [1.1.0] - 2026-12-19
+### Добавлено и исправлено
+- Мультиплатформенная публикация релизов (`.github/workflows/release.yml`): RC-пререлизы `v1.1.0-rc-<run>` на `main` (без LTO) и финальные релизы с `ThinLTO`, независимые джобы Windows x64, macOS arm64/x64, Linux x64 и Android arm64, `checksums.txt` (`sha256sum`) и встроенный `ASRSAFE_BUILD_VERSION` для точного сравнения версий RC-сборок.
+- Безопасное двухшаговое самообновление через GitHub Releases (проверка `checksums.txt`, потоковый SHA-256 в `.part`, применение только по клику с полным бэкапом, `wal_checkpoint(TRUNCATE)`, проверкой PE/`PK` и откатом `.old.exe`/`.app.old`).
+- Полный портативный бэкап (`VACUUM INTO`, `settings.json`, `secrets.enc`, опционально бинарник и исходники GitHub `main.zip`→`master.zip`, ротация 5/3, `pre_upgrade_*` до миграции БД, расписание, восстановление с очисткой `-wal`/`-shm` и выгрузка в WebDAV).
+- Переработан интерфейс Fluent (нормализованный CPU %, векторные 24×24 SVG-иконки, нерастягивающиеся кнопки, плейсхолдеры, модалки CRUD, пауза/ETA/2 слота очереди, живой проводник и фильтры логов).
+- Исправлены расхождения `cargo fmt --all -- --check` (`explorer_actions.rs`, `pipeline.rs`, `settings_bridge.rs`).
+- Исправлена ошибка сборки Slint CI (`clip: true;` удалено из `Flickable` во всех 5 вкладках).
+- Добавлены настоящее ожидание `--wait-pid` (Win32 `OpenProcess` + `WaitForSingleObject`, `/proc/<pid>` на Linux/Android), нативный Android APK-установщик (`AsrSafeApkProvider` + `AsrSafeApkInstaller`), опциональная подпись релизов в CI (Windows Authenticode / macOS Developer ID + notarization) и явный выбор аккаунта WebDAV для полного бэкапа.
+- Усилена надёжность и скорость: безопасное отложенное восстановление SQLite (`.pending_restore` + `integrity_check` + проверка свободного места), неблокирующий `tokio::fs` и retry/backoff в загрузчиках, параллельный 2-слотовый конвейер очереди с докачкой по чекпоинтам, санитизацией USB-путей, гарантированным снятием `.asrbox.lock`, Wake Lock, отложенным стартом, автопаузой для игр и лимитом скорости, синхронизация `settings.json`, переключатель `read_only_mode` и кнопка запроса прав Контакты/SMS/Звонки на Android.
+
 ## [1.0.0] - 2026-12-18
 ### Добавлено (Этап 1 — Ядро, База, Диагностика и CI)
 - Созданы 8 обязательных корневых документов (`AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `ATLAS.md`, `DECISIONS.md`, `HANDOFF.yaml`, `BUGS.md`, `CHANGELOG.md`).
@@ -90,6 +101,13 @@
 - В «Диагностике» добавлены фильтры логов по категории (`Сеть`/`БД`/`Архив`/`Телефон`) и тексту, автоподгрузка логов при старте, чистый предпросмотр `CHANGELOG.md` без сырого Markdown и корректный репозиторий обновлений `sasha89sp/AsrSafe` (`app/src/workers.rs`).
 - В «Система и ОС» добавлены живые Windows-переключатели (`minimize_to_tray`, пауза в полноэкранных играх, `Wake Lock`, отложенный старт, лимит скорости, автозапуск, экспорт памятки), проверка `.asrbox.lock` и отображение `rev #N` (`app/src/settings_bridge.rs`, `app/src/network_bridge.rs`).
 - Разросшиеся файлы разделены на чистые подмодули строго `<500` строк (`ui/types.slint`, `ui/sidebar.slint`, `ui/sync_modals.slint`, `app/src/explorer_actions.rs`, `app/src/network_bridge.rs`, `app/src/pipeline_ui.rs`, `app/src/settings_bridge.rs`, `app/src/task_crud.rs`).
+
+### Добавлено (Безопасное самообновление, полный бэкап и исходники GitHub)
+- **CI/CD (`.github/workflows/release.yml`):** автоматические RC-пререлизы `v<ver>-rc-<run>` при `push` в `main` (без LTO) и финальные релизы `v<ver>` с `ThinLTO` по тегу `v*` или `workflow_dispatch` (`final_release: true`); игнорирование правок `*.md` и веб-прототипа; независимые джобы Windows x64, macOS arm64/x64, Linux x64 и Android arm64; генерация `checksums.txt` (`sha256sum`) и описания из верхнего блока `CHANGELOG.md` + таблица платформ.
+- **Двухшаговое обновление (`infra/src/updater.rs`, `updater_apply.rs`, `app/src/update_bridge.rs`):** нормализация `owner/repo`, переключатель пререлизов (`-rc-*`), тихая проверка через 2.5 с после старта с toast, подбор ассета по ОС и архитектуре, потоковое скачивание в `UserData/Updates/*.part` с обязательным `checksums.txt`, SHA-256 и `sync_all()`. Применение только по клику: полный бэкап, остановка очереди, атомарный `settings.json`, `wal_checkpoint(TRUNCATE)`, PE/`PK` проверка, откат `.old.exe`/`.app.old`, перезапуск `--after-update --wait-pid <PID>`, очистка `.old.exe` при старте и кнопка «Папка Updates».
+- **Полный портативный бэкап (`infra/src/full_backup.rs`, `app/src/backup_bridge.rs`):** `full_backup_YYYYMMDD_HHMMSS/` со снимком `VACUUM INTO` (`app_data.db`), атомарным `settings.json`, JSON-файлами, опциональными `secrets.enc` и копией бинарника, `manifest.json`; защитный `pre_upgrade_*` до миграции БД; ротация (5 полных / 3 `pre_upgrade`); расписание (`Выкл / Ежедневно / Еженедельно`); восстановление с запретом в read-only режиме и страховочным бэкапом; автовыгрузка в WebDAV.
+- **Автобэкап исходников GitHub (`infra/src/github_source.rs`):** цепочка `main.zip` → `master.zip`, прямое подключение с переключением на прокси (10/90 с), атомарная запись `AsrSafe_source.zip.tmp` → `rename`, регистрация в `manifest.json` и выгрузка в WebDAV (ошибка не ломает основной бэкап).
+- **UI (`ui/updates_backup_card.slint`, `ui/tab_diag.slint`, `ui/main.slint`):** компактная панель управления репозиторием, каналом, прогрессом загрузки, кнопками 2-шагового обновления, расписанием, опциями бэкапа и списком локальных копий.
 
 
 

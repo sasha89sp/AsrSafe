@@ -1,5 +1,5 @@
 project: AsrSafe
-version: 1.0.0
+version: 1.1.0
 current_stage: android_backup_module_completed
 platform_priority:
   - windows_portable
@@ -25,12 +25,16 @@ completed:
   - Финальное выравнивание под rustfmt: синхронизированы все оставшиеся многострочные конструкции в `app/src/phone_adb_actions.rs`, `app/src/phone_backup.rs`, `app/src/phone_lan_actions.rs`, `app/src/ui_bridge.rs`, `core/src/state_machine.rs`, `infra/src/cloud/terabox.rs`, `infra/src/cloud/terabox_protocol.rs`
   - Исправление API zip 2.6.1 и предупреждений Clippy: заменён несуществующий `ZipWriter::new_stream` на стандартный `ZipWriter::new` с возвратом файла через `zip.finish()?` в `infra/src/archiver/index_meta.rs` и `zip64_aes.rs`; исправлена обработка ошибок расшифровки `by_index_decrypt` и чтения потока `read_to_end`; удалён неиспользуемый импорт `KeyInit as AeadKeyInit` в `infra/src/network/awg_noise.rs`
   - Переработка UI/UX и исправления по скриншотам Windows (`sasha89sp/AsrSafe`, 0 новых зависимостей Cargo): нормализация CPU % в `infra/src/metrics.rs` по числу логических ядер + пропуск warmup-тика + `format_slow_ops` и цветовая индикация `cpu-level`; нативные WinForms-диалоги выбора папки/файла (`CREATE_NO_WINDOW`) в `platform/src/windows.rs`; векторные SVG-иконки `ui/icons.slint`, Fluent-виджеты с нерастягивающимися кнопками и плейсхолдерами в `ui/widgets.slint`, единый компактный `TopToolbar` + `SidebarPanel` (`ui/sidebar.slint`), чистый `format_clean_changelog_preview`, репо `sasha89sp/AsrSafe` в `app/src/workers.rs`, модальные формы CRUD (`ui/sync_modals.slint` + `app/src/task_crud.rs` + `crud_bridge.rs`), пауза/ETA/2 слота/мини-лог в очереди (`pipeline.rs` + `pipeline_ui.rs`), живой листинг/mkdir/поиск/выбор пакета в проводнике (`explorer_actions.rs`), фильтры логов по категории и тексту, Windows-переключатели настроек и `rev #N` (`settings_bridge.rs`, `network_bridge.rs`)
+  - Безопасное двухшаговое самообновление через GitHub Releases, полный портативный бэкап и бэкап исходников GitHub (0 новых зависимостей Cargo): обновлён `.github/workflows/release.yml` (RC пререлизы `v<ver>-rc-<run>` на `main` без LTO, финальные релизы `v<ver>` с ThinLTO по тегу/`workflow_dispatch`, независимые джобы Windows/macOS arm64+x64/Linux/Android, `checksums.txt`, верхний блок `CHANGELOG.md` + таблица платформ); переработан `infra/src/updater.rs` + `updater_tests.rs` (нормализация `owner/repo`, канал пререлизов, подбор по ОС+арх., `checksums.txt`, потоковый `.part` с SHA-256/`sync_all`), добавлен `infra/src/updater_apply.rs` (PE/`PK` magic, очистка `.old.exe`, `--after-update --wait-pid`, откат на Windows/macOS, fallback Android/Linux); добавлен `infra/src/github_source.rs` (`main.zip`→`master.zip`, direct→proxy, 10/90с, атомарный `.tmp`), `infra/src/full_backup.rs` + `full_backup_tests.rs` (`VACUUM INTO`, `settings.json`, `secrets.enc`, бинарник, `manifest.json`, `pre_upgrade_*` до миграции, ротация 5/3, расписание, restore с read-only запретом и страховочным бэкапом, выгрузка в WebDAV), `app/src/update_bridge.rs`, `app/src/backup_bridge.rs`, `ui/updates_backup_card.slint`
+  - Исправление `cargo fmt --all -- --check` (explorer_actions.rs, pipeline.rs, settings_bridge.rs; устаревшая функция в workers.rs удалена ранее), повышение версии до `1.1.0` (Cargo.toml, Android Gradle versionCode=2, UI, CHANGELOG.md, HANDOFF.yaml), внедрение `ASRSAFE_BUILD_VERSION` в `release.yml` и `workers::app_version()` для точного SemVer-сравнения RC-сборок и безопасная очистка `-wal`/`-shm` при восстановлении БД
+  - Исправление ошибки Slint CI (`clip: true;` на `Flickable` удалено из 5 вкладок: `tab_sync`, `tab_queue`, `tab_explorer`, `tab_diag`, `tab_platform`), настоящее ожидание `--wait-pid <PID>` на Windows (`OpenProcess(SYNCHRONIZE)` + `WaitForSingleObject` + `CloseHandle`) и `/proc/<pid>` на Linux/Android, нативный Android APK-установщик (`AsrSafeApkProvider.kt` + `AsrSafeApkInstaller.kt` + `.install_apk_request` в `AsrSafeForegroundService.kt`, 0 новых Gradle/Cargo-зависимостей), опциональная подпись кода в `.github/workflows/release.yml` (Windows Authenticode `signtool.exe`, macOS Developer ID `codesign` + `notarytool`) и явный выбор аккаунта WebDAV (`backup_webdav_cloud_id`) в UI полного бэкапа
+  - Усиление надёжности, скорости и полноты функционала (0 новых зависимостей Cargo/Gradle): безопасное отложенное восстановление SQLite (`.pending_restore` + `verify_sqlite_file_integrity` + проверка места через `sysinfo::Disks` в `infra/src/full_backup_disk.rs`, применение в `app/src/lib.rs` ДО открытия БД), неблокирующий `tokio::fs` + retry/backoff в `updater.rs` и `github_source.rs`, разбиение `backup_bridge.rs` → `backup_helpers.rs` + `backup_bridge.rs`, синхронизация `settings.json` в `settings_bridge.rs` и `update_bridge.rs`, переключатель `read_only_mode` в UI, параллельный 2-слотовый конвейер (`mpsc::channel(1)`) с докачкой по `load_checkpoint`, санитизацией имён папок USB, гарантированным снятием `.asrbox.lock`, retry/backoff облака, RAII Wake Lock, отложенным стартом, автопаузой при полноэкранных играх и ограничением скорости (`app/src/pipeline_ops.rs` + `pipeline.rs`), а также кнопка запроса прав Контакты/SMS/Звонки на Android (`MainActivity.kt` + `.request_perms_flag` + `android_backup_panel.slint`)
 
 verification_status:
   rust_toolchain_local: unavailable_in_container
   ci_pending_github_rerun: true
   web_preview_status: passed
-  files_scanned: 88
+  files_scanned: 100
   max_file_lines: 493
   forbidden_stubs_count: 0
   brace_imbalance_count: 0
@@ -38,7 +42,7 @@ verification_status:
 next_step:
   stage: github_ci_validation
   actions:
-    - Отправить изменения в https://github.com/sasha89sp/AsrSafe и проверить зелёный прогон CI (cargo fmt, clippy, nextest, сборка Windows portable .exe)
+    - Отправить изменения в https://github.com/sasha89sp/AsrSafe и проверить зелёный прогон CI (cargo fmt, clippy, nextest, сборка Windows portable .exe и Android APK)
 
 android_backup_roadmap:
   stack_constraint: "Только Rust, Slint и Kotlin (0% WebView/Electron/Java/JS/TS; зафиксировано в ADR-016)"

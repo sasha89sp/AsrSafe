@@ -54,6 +54,14 @@ pub enum StatusBarPosition {
     Hidden,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum BackupSchedule {
+    #[default]
+    Off,
+    Daily,
+    Weekly,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NetworkRoute {
     Direct,
@@ -132,6 +140,14 @@ impl BackupTask {
     }
 }
 
+fn default_update_repo() -> String {
+    "sasha89sp/AsrSafe".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppSettings {
     pub language: String,
@@ -149,6 +165,28 @@ pub struct AppSettings {
     pub android_status_bar: StatusBarPosition,
     pub window_width: u32,
     pub window_height: u32,
+    #[serde(default = "default_update_repo")]
+    pub update_repo: String,
+    #[serde(default)]
+    pub update_include_prereleases: bool,
+    #[serde(default)]
+    pub backup_schedule: BackupSchedule,
+    #[serde(default)]
+    pub last_backup_at: Option<String>,
+    #[serde(default = "default_true")]
+    pub backup_include_secrets: bool,
+    #[serde(default)]
+    pub backup_include_binary: bool,
+    #[serde(default = "default_true")]
+    pub backup_include_github_source: bool,
+    #[serde(default)]
+    pub backup_upload_webdav: bool,
+    #[serde(default)]
+    pub backup_webdav_cloud_id: Option<String>,
+    #[serde(default)]
+    pub last_known_app_version: Option<String>,
+    #[serde(default)]
+    pub read_only_mode: bool,
 }
 
 impl Default for AppSettings {
@@ -169,6 +207,17 @@ impl Default for AppSettings {
             android_status_bar: StatusBarPosition::Bottom,
             window_width: 1140,
             window_height: 750,
+            update_repo: default_update_repo(),
+            update_include_prereleases: false,
+            backup_schedule: BackupSchedule::Off,
+            last_backup_at: None,
+            backup_include_secrets: true,
+            backup_include_binary: false,
+            backup_include_github_source: true,
+            backup_upload_webdav: false,
+            backup_webdav_cloud_id: None,
+            last_known_app_version: None,
+            read_only_mode: false,
         }
     }
 }

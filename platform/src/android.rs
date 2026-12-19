@@ -140,3 +140,58 @@ pub fn pick_folder_dialog(_title: &str) -> Option<String> {
 pub fn pick_file_dialog(_title: &str, _filter: &str) -> Option<String> {
     None
 }
+
+pub fn open_folder_in_file_manager(path: &std::path::Path) -> Result<(), String> {
+    Err(format!("Путь к папке на Android: {}", path.display()))
+}
+
+/// Ожидает завершения процесса по PID через `/proc/<pid>` с ограничением времени.
+pub fn wait_for_pid_exit(pid: u32, max_wait_ms: u32) {
+    if pid == 0 || pid == std::process::id() {
+        return;
+    }
+    let deadline =
+        std::time::Instant::now() + std::time::Duration::from_millis(max_wait_ms as u64);
+    let proc_dir = PathBuf::from(format!("/proc/{pid}"));
+    while proc_dir.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Атомарно записывает путь к проверенному APK в `AsrSafe/.install_apk_request`
+/// для обработки `AsrSafeForegroundService` (FileProvider + системный установщик).
+pub fn request_apk_install(apk_path: &std::path::Path) -> Result<(), String> {
+    if !apk_path.is_file() {
+        return Err(format!("APK не найден: {}", apk_path.display()));
+    }
+    let is_apk = apk_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.eq_ignore_ascii_case("apk"))
+        .unwrap_or(false);
+    if !is_apk {
+        return Err("Переданный файл не имеет расширение .apk".to_string());
+    }
+    let paths = resolve_paths();
+    std::fs::create_dir_all(&paths.data_dir)
+        .map_err(|e| format!("Не удалось создать каталог AsrSafe: {e}"))?;
+    let abs = std::fs::canonicalize(apk_path).unwrap_or_else(|_| apk_path.to_path_buf());
+    let tmp = paths.data_dir.join(".install_apk_request.tmp");
+    let flag = paths.data_dir.join(".install_apk_request");
+    std::fs::write(&tmp, abs.to_string_lossy().as_bytes())
+        .map_err(|e| format!("Не удалось записать запрос установки APK: {e}"))?;
+    std::fs::rename(&tmp, &flag)
+        .map_err(|e| format!("Не удалось активировать запрос установки APK: {e}"))?;
+    Ok(())
+}
+
+/// Запрашивает у Kotlin-слоя системный диалог прав контактов/SMS/звонков на Android.
+pub fn request_android_permissions() -> Result<(), String> {
+    let paths = resolve_paths();
+    std::fs::create_dir_all(&paths.data_dir)
+        .map_err(|e| format!("Не удалось создать каталог AsrSafe: {e}"))?;
+    let flag = paths.data_dir.join(".request_perms_flag");
+    std::fs::write(&flag, b"1")
+        .map_err(|e| format!("Не удалось запросить разрешения Android: {e}"))?;
+    Ok(())
+}

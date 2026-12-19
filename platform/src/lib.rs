@@ -34,10 +34,11 @@ pub use common::{
 };
 pub use impl_os::{
     acquire_single_instance, capabilities, execute_power_action, heal_autostart_path_if_enabled,
-    is_fullscreen_game_active, list_mtp_devices, open_android_phone_source, open_mtp_source,
-    pick_file_dialog, pick_folder_dialog, process_handle_count, read_device_health,
+    is_fullscreen_game_active, list_mtp_devices, open_android_phone_source,
+    open_folder_in_file_manager, open_mtp_source, pick_file_dialog, pick_folder_dialog,
+    process_handle_count, read_device_health, request_android_permissions, request_apk_install,
     request_kotlin_export, resolve_paths, scan_usb_targets, set_autostart_enabled, set_wake_lock,
-    spawn_tray, SingleInstanceGuard,
+    spawn_tray, wait_for_pid_exit, SingleInstanceGuard,
 };
 
 /// Устанавливает глобальный `panic_hook`, который записывает стек и сообщение паники

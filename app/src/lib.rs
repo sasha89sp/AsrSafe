@@ -6,6 +6,8 @@
 //! - Пошаговый журнал запуска (5 шагов) и диалог ошибки старта (Android / desktop).
 //! - Точка входа `android_main` для `cdylib` (`backend-android-activity-06`).
 
+mod backup_bridge;
+mod backup_helpers;
 mod cloud_actions;
 mod crud_bridge;
 mod explorer_actions;
@@ -14,10 +16,12 @@ mod phone_adb_actions;
 mod phone_backup;
 mod phone_lan_actions;
 mod pipeline;
+mod pipeline_ops;
 mod pipeline_ui;
 mod settings_bridge;
 mod task_crud;
 mod ui_bridge;
+mod update_bridge;
 mod workers;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,6 +70,12 @@ fn show_startup_error_dialog(report: &StartupReport, error_msg: &str) {
 
 /// Запускает полный жизненный цикл AsrSafe (используется из `main` и `android_main`).
 pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pid) = asrsafe_infra::updater_apply::parse_wait_pid_arg(&args) {
+        asrsafe_platform::wait_for_pid_exit(pid, 15_000);
+    }
+    asrsafe_infra::cleanup_old_binaries();
+
     let mut report = StartupReport::default();
 
     // Шаг 1: Пути и перехват паник
@@ -106,6 +116,21 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             target: "asrsafe::app",
             "Путь автозапуска Windows обновлён после переноса .exe"
         );
+    }
+
+    // Защитный pre_upgrade бэкап и безопасное применение отложенного восстановления ДО открытия БД
+    backup_bridge::run_pre_upgrade_if_needed(&paths);
+    match asrsafe_infra::full_backup::apply_pending_db_restore_if_exists(&paths.db_path) {
+        Ok(true) => tracing::info!(
+            target: "asrsafe::backup",
+            "Отложенное восстановление SQLite успешно применено до открытия базы"
+        ),
+        Ok(false) => {}
+        Err(err) => tracing::error!(
+            target: "asrsafe::backup",
+            error = %err,
+            "Не удалось применить отложенное восстановление SQLite"
+        ),
     }
 
     // Шаг 2: SQLite WAL
@@ -203,9 +228,10 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         "Главное окно Slint инициализировано",
     );
 
+    let tray_title = format!("AsrSafe v{}", crate::workers::app_version());
     let tray_guard = if asrsafe_platform::capabilities().supports_tray {
         let weak = ui.as_weak();
-        match asrsafe_platform::spawn_tray("AsrSafe v1.0.0", move |action| {
+        match asrsafe_platform::spawn_tray(&tray_title, move |action| {
             let w = weak.clone();
             let _ = slint::invoke_from_event_loop(move || match action {
                 TrayAction::ShowWindow => {

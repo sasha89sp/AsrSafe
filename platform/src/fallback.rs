@@ -123,3 +123,50 @@ pub fn pick_folder_dialog(_title: &str) -> Option<String> {
 pub fn pick_file_dialog(_title: &str, _filter: &str) -> Option<String> {
     None
 }
+
+pub fn open_folder_in_file_manager(path: &std::path::Path) -> Result<(), String> {
+    let _ = std::fs::create_dir_all(path);
+    let cmd = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "linux") {
+        "xdg-open"
+    } else {
+        return Err(format!("Путь к папке: {}", path.display()));
+    };
+    std::process::Command::new(cmd)
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Не удалось открыть папку {}: {e}", path.display()))
+}
+
+/// Ожидает завершения старого процесса по PID (Linux `/proc`, иначе короткая пауза).
+pub fn wait_for_pid_exit(pid: u32, max_wait_ms: u32) {
+    if pid == 0 || pid == std::process::id() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_millis(max_wait_ms as u64);
+        let proc_dir = PathBuf::from(format!("/proc/{pid}"));
+        while proc_dir.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = max_wait_ms;
+        std::thread::sleep(std::time::Duration::from_millis(450));
+    }
+}
+
+/// Установка APK поддерживается только на Android.
+pub fn request_apk_install(_apk_path: &std::path::Path) -> Result<(), String> {
+    Err("Системный установщик APK доступен только на Android".to_string())
+}
+
+/// Запрос прав Android доступен только на Android.
+pub fn request_android_permissions() -> Result<(), String> {
+    Err("Запрос прав Android доступен только на Android".to_string())
+}

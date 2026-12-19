@@ -11,6 +11,7 @@ export component AndroidBackupPanel inherits FluentCard {
     in-out property <bool> include-obb: false;
 
     callback refresh-clicked();
+    callback request-permissions-clicked();
     callback send-lan-clicked();
     callback backup-cloud-clicked();
 
@@ -88,15 +89,23 @@ export component AndroidBackupPanel inherits FluentCard {
             }
             ActionButton {
                 text: "Обновить снимок";
+                compact: true;
                 clicked => { root.refresh-clicked(); }
             }
             ActionButton {
+                text: "Права (Контакты/SMS)";
+                compact: true;
+                clicked => { root.request-permissions-clicked(); }
+            }
+            ActionButton {
                 text: "На ПК (LAN)";
+                compact: true;
                 primary: true;
                 clicked => { root.send-lan-clicked(); }
             }
             ActionButton {
                 text: "В облако";
+                compact: true;
                 clicked => { root.backup-cloud-clicked(); }
             }
         }

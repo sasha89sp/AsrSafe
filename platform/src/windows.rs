@@ -369,3 +369,44 @@ pub fn pick_file_dialog(title: &str, filter: &str) -> Option<String> {
     );
     run_winforms_dialog(&script)
 }
+
+/// Открывает папку в Проводнике Windows (без консольного окна).
+pub fn open_folder_in_file_manager(path: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::fs::create_dir_all(path);
+    Command::new("explorer.exe")
+        .arg(path)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Не удалось открыть папку: {e}"))
+}
+
+/// Ожидает завершения старого процесса по PID через Win32 API (без новых крейтов).
+pub fn wait_for_pid_exit(pid: u32, max_wait_ms: u32) {
+    use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject};
+    const PROCESS_SYNCHRONIZE: u32 = 0x0010_0000;
+    if pid == 0 || pid == std::process::id() {
+        return;
+    }
+    unsafe {
+        let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if handle.is_null() {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            return;
+        }
+        let _ = WaitForSingleObject(handle, max_wait_ms);
+        CloseHandle(handle);
+    }
+}
+
+/// Установка APK поддерживается только на Android.
+pub fn request_apk_install(_apk_path: &std::path::Path) -> Result<(), String> {
+    Err("Системный установщик APK доступен только на Android".to_string())
+}
+
+/// Запрос прав Android доступен только на Android.
+pub fn request_android_permissions() -> Result<(), String> {
+    Err("Запрос прав Android доступен только на Android".to_string())
+}

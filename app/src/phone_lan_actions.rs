@@ -434,6 +434,19 @@ pub fn bind_lan_and_android_ui(ui: &MainWindow, ctx: Arc<AppContext>) {
     }
     {
         let weak = ui.as_weak();
+        ui.on_android_request_permissions(move || {
+            let msg = match asrsafe_platform::request_android_permissions() {
+                Ok(()) => "Запрошен системный диалог прав (Контакты / SMS / Звонки).".to_string(),
+                Err(e) => e,
+            };
+            if let Some(win) = weak.upgrade() {
+                win.set_android_backup_status(msg.clone().into());
+                win.set_toast_text(msg.into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         ui.on_android_send_lan(move || {
             if let Some(win) = weak.upgrade() {

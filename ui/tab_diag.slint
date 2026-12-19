@@ -2,6 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { ActionButton, FluentCard, InputField, MetricTile, StatusBadge } from "widgets.slint";
+import { UpdatesBackupCard } from "updates_backup_card.slint";
 
 export component TabDiag inherits Rectangle {
     in property <string> error-headline: "Всё в порядке";
@@ -15,8 +16,22 @@ export component TabDiag inherits Rectangle {
     in property <string> slow-ops-text: "0";
     in property <string> slow-ops-detail: "Медленных операций (>100 мс) не зафиксировано.";
     in property <string> selftest-output: "Нажмите кнопку проверки для запуска Self-Test.";
-    in property <string> update-status: "Текущая версия: v1.0.0 • GitHub: sasha89sp/AsrSafe";
+    in-out property <string> update-repo-input: "sasha89sp/AsrSafe";
+    in-out property <bool> update-include-pre: false;
+    in property <string> update-status: "Текущая версия: v1.1.0 • GitHub: sasha89sp/AsrSafe";
+    in property <float> update-progress: 0.0;
+    in property <bool> update-can-download: false;
+    in property <bool> update-ready-to-apply: false;
     in property <string> changelog-preview: "";
+    in-out property <int> backup-schedule-idx: 0;
+    in-out property <bool> backup-include-secrets: true;
+    in-out property <bool> backup-include-binary: false;
+    in-out property <bool> backup-include-source: true;
+    in-out property <bool> backup-upload-webdav: false;
+    in-out property <bool> read-only-mode: false;
+    in property <string> backup-webdav-label: "Авто (первый активный)";
+    in property <string> backup-status-text: "Хранится последних: 5 полных копий и 3 pre_upgrade.";
+    in property <string> backup-list-text: "Локальных полных бэкапов пока нет.";
     in property <string> live-log-text: "Загрузка последних записей…";
     in-out property <int> log-filter-idx: 0; // 0=ALL, 1=WARN+, 2=ERROR
     in-out property <int> log-cat-idx: 0; // 0=Все, 1=Сеть, 2=БД, 3=Архив, 4=Телефон
@@ -29,8 +44,17 @@ export component TabDiag inherits Rectangle {
     callback cycle-log-filter();
     callback set-log-category(int);
     callback copy-redacted-log();
+    callback save-update-settings();
     callback check-updates();
+    callback download-update();
+    callback apply-update();
+    callback open-updates-folder();
+    callback cycle-backup-schedule();
+    callback cycle-backup-webdav();
+    callback save-backup-settings();
     callback backup-userdata();
+    callback restore-latest-backup();
+    callback open-backups-folder();
 
     VerticalLayout {
         // Закреплённый заголовок
@@ -73,7 +97,6 @@ export component TabDiag inherits Rectangle {
 
         Flickable {
             vertical-stretch: 1;
-            clip: true;
             content-height: body.preferred-height;
 
             body := VerticalLayout {
@@ -300,59 +323,35 @@ export component TabDiag inherits Rectangle {
                     }
                 }
 
-                // Обновление GitHub Releases + очищенный Changelog
-                FluentCard {
-                    VerticalLayout {
-                        padding: 12px;
-                        spacing: 8px;
-                        HorizontalLayout {
-                            alignment: space-between;
-                            Text {
-                                text: "ОБНОВЛЕНИЕ ЧЕРЕЗ GITHUB RELEASES";
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                            }
-                            HorizontalLayout {
-                                spacing: 6px;
-                                alignment: end;
-                                ActionButton {
-                                    text: "Бэкап UserData";
-                                    compact: true;
-                                    clicked => { root.backup-userdata(); }
-                                }
-                                ActionButton {
-                                    text: "Проверить обновления";
-                                    compact: true;
-                                    primary: true;
-                                    clicked => { root.check-updates(); }
-                                }
-                            }
-                        }
-                        Text {
-                            text: root.update-status;
-                            color: Theme.text-main;
-                            font-size: 11.5px;
-                            font-weight: 600;
-                            wrap: word-wrap;
-                        }
-                        if root.changelog-preview != "" : Rectangle {
-                            border-radius: 7px;
-                            background: Theme.bg-input;
-                            border-width: 1px;
-                            border-color: Theme.border;
-                            VerticalLayout {
-                                padding: 9px;
-                                Text {
-                                    text: root.changelog-preview;
-                                    color: Theme.text-muted;
-                                    font-size: 10.5px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-                    }
+                // Обновление GitHub Releases (2 шага) и полный бэкап
+                UpdatesBackupCard {
+                    update-repo-input <=> root.update-repo-input;
+                    update-include-pre <=> root.update-include-pre;
+                    update-status: root.update-status;
+                    update-progress: root.update-progress;
+                    update-can-download: root.update-can-download;
+                    update-ready-to-apply: root.update-ready-to-apply;
+                    changelog-preview: root.changelog-preview;
+                    backup-schedule-idx <=> root.backup-schedule-idx;
+                    backup-include-secrets <=> root.backup-include-secrets;
+                    backup-include-binary <=> root.backup-include-binary;
+                    backup-include-source <=> root.backup-include-source;
+                    backup-upload-webdav <=> root.backup-upload-webdav;
+                    read-only-mode <=> root.read-only-mode;
+                    backup-webdav-label: root.backup-webdav-label;
+                    backup-status-text: root.backup-status-text;
+                    backup-list-text: root.backup-list-text;
+                    save-update-settings => { root.save-update-settings(); }
+                    check-updates => { root.check-updates(); }
+                    download-update => { root.download-update(); }
+                    apply-update => { root.apply-update(); }
+                    open-updates-folder => { root.open-updates-folder(); }
+                    cycle-backup-schedule => { root.cycle-backup-schedule(); }
+                    cycle-backup-webdav => { root.cycle-backup-webdav(); }
+                    save-backup-settings => { root.save-backup-settings(); }
+                    backup-userdata => { root.backup-userdata(); }
+                    restore-latest-backup => { root.restore-latest-backup(); }
+                    open-backups-folder => { root.open-backups-folder(); }
                 }
             }
         }

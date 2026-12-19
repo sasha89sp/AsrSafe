@@ -82,6 +82,10 @@ pub fn load_and_bind_settings(ui: &MainWindow, ctx: Arc<AppContext>) {
                         ver.update(next, &c.device_id);
                         match store.save_settings(&ver) {
                             Ok(()) => {
+                                let _ = asrsafe_infra::full_backup::save_settings_json_atomic(
+                                    &c.paths.data_dir.join("settings.json"),
+                                    &ver.value,
+                                );
                                 win.set_revision_counter(ver.revision_counter as i32);
                                 format!("Настройки сохранены (rev #{})", ver.revision_counter)
                             }
@@ -105,9 +109,7 @@ pub fn load_and_bind_settings(ui: &MainWindow, ctx: Arc<AppContext>) {
             let Some(win) = weak.upgrade() else { return };
             let lock_path = c.paths.tmp_chunks_dir.join(LOCK_FILE_NAME);
             let status = if lock_path.is_file() {
-                format!(
-                    "Обнаружен локальный {LOCK_FILE_NAME} — возможно, очередь выполняется."
-                )
+                format!("Обнаружен локальный {LOCK_FILE_NAME} — возможно, очередь выполняется.")
             } else {
                 format!("Локально: свободно ({LOCK_FILE_NAME} отсутствует).")
             };

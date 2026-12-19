@@ -88,6 +88,29 @@
   4. Разбить разросшиеся модули строго до `<500` строк: `ui/sidebar.slint`, `ui/sync_modals.slint`, `ui/types.slint`, `app/src/explorer_actions.rs`, `app/src/network_bridge.rs`, `app/src/pipeline_ui.rs`, `app/src/settings_bridge.rs`, `app/src/task_crud.rs`.
 - **Причина:** устраняет ложные 100%–266.7% CPU и визуальные дефекты на Windows, снижает лишнюю нагрузку при простое и сохраняет минимальный размер portable `.exe`.
 
+## ADR-022: Двухшаговое самообновление с `checksums.txt`, полный бэкап (`VACUUM INTO`) и бэкап исходников GitHub
+- **Решение:** реализовать всю цепочку **без единой новой зависимости в `Cargo.toml`**:
+  1. `.github/workflows/release.yml`: на `push` в `main` — быстрый пререлиз `v<version>-rc-<run_number>` (`CARGO_PROFILE_RELEASE_LTO=off`, `codegen-units=16`), на теге `v*` или `workflow_dispatch(final_release=true)` — финальный релиз с `ThinLTO`. Платформенные джобы независимы; `publish-release` собирает `checksums.txt` (`sha256sum AsrSafe-*`) и верхний блок `CHANGELOG.md` + таблицу статусов.
+  2. Обновление разделено на Шаг 1 («Скачать обновление»: обязательный `checksums.txt`, потоковый SHA-256 в `.part`, `min size`, `sync_all()`, атомарный `rename`) и Шаг 2 («Применить обновление» только по явному клику: полный бэкап, остановка воркеров, атомарный `settings.json`, `wal_checkpoint(TRUNCATE)`, PE/ZIP magic, откат `.old.exe`/`.app.old`, `--after-update --wait-pid <PID>`).
+  3. Полный бэкап `full_backup_YYYYMMDD_HHMMSS/` (ротация **5**) и `pre_upgrade_*` до миграции (ротация **3**), плюс опциональная загрузка `main.zip`/`master.zip` (direct → proxy, 10/90 с, атомарный `.tmp`, ошибка не ломает основной бэкап) и выгрузка в WebDAV. JSON-хелперы `save_settings_json_atomic` / `load_settings_json` вынесены в `infra/src/full_backup.rs`, чтобы не добавлять `serde_json` в `app/Cargo.toml`.
+- **Причина:** снижает ложные срабатывания антивирусов, защищает от потери данных при сбоях сети/питания и сохраняет полную автономность portable-сборки.
+
+## ADR-023: Реальное ожидание `--wait-pid`, zero-dependency установщик APK и опциональная подпись в CI
+- **Решение:** реализовать все платформенные доработки **без новых зависимостей в `Cargo.toml` и Gradle**:
+  1. Ожидание старого процесса (`--after-update --wait-pid <PID>`) вынесено в `platform::wait_for_pid_exit`: на Windows используется `OpenProcess(PROCESS_SYNCHRONIZE)` + `WaitForSingleObject` + `CloseHandle` (через уже подключённый `windows-sys`), на Linux/Android — опрос `/proc/<pid>`, на прочих ОС — короткая пауза.
+  2. Для установки проверенного APK на Android вместо подключения `androidx.core:core` (`FileProvider`) реализован минимальный read-only `AsrSafeApkProvider` (проверка `canonicalPath` строго внутри `filesDir/AsrSafe/Updates/` и расширения `.apk`) и `AsrSafeApkInstaller` (проверка `canRequestPackageInstalls()` + `ACTION_MANAGE_UNKNOWN_APP_SOURCES` fallback), вызываемый через уже существующий `FileObserver` по маркеру `.install_apk_request`.
+  3. В `.github/workflows/release.yml` добавлены опциональные шаги подписи (Windows Authenticode `signtool.exe` по `WINDOWS_CERT_PFX_BASE64`/`WINDOWS_CERT_PASSWORD`; macOS Developer ID `codesign` + `notarytool` по `APPLE_*`), которые корректно пропускаются (с ad-hoc подписью на macOS), если секреты не заданы.
+  4. В UI полного бэкапа (`UpdatesBackupCard`) добавлен явный переключатель аккаунта WebDAV (`backup_webdav_cloud_id`).
+- **Причина:** закрывает все критические пробелы самообновления и подписи без раздувания бинарника и зависимостей.
+
+## ADR-024: Отложенное восстановление БД, параллельные 2 слота очереди и неблокирующий `tokio::fs`
+- **Решение:**
+  1. Восстановление SQLite переведено на схему `.pending_restore` (`infra/src/full_backup_disk.rs`): сначала проверяется `PRAGMA integrity_check` (`SQLITE_OPEN_READ_ONLY`) и свободное место (`sysinfo::Disks`), файл копируется рядом с БД и применяется в `app/src/lib.rs` при следующем старте **до** открытия соединения (безопасно для Windows, без новых фич `rusqlite`).
+  2. Конвейер очереди (`app/src/pipeline.rs` + `pipeline_ops.rs`) переведён на реальную параллельную работу 2 слотов через ограниченный `mpsc::channel(1)` с докачкой по `load_checkpoint`, санитизацией имён папок USB, гарантированным удалением `.asrbox.lock` при любом выходе, retry/backoff (3 попытки) и применением `wake_lock_enabled`, `delayed_start_minutes`, `pause_in_fullscreen_games` и `upload_limit_mb_s`.
+  3. Загрузчики обновлений и исходников GitHub (`updater.rs`, `github_source.rs`) переведены на неблокирующий `tokio::fs` + retry/backoff.
+  4. На Android добавлена кнопка явного запроса прав `READ_CONTACTS` / `READ_SMS` / `READ_CALL_LOG` через `.request_perms_flag` → `MainActivity` (`singleTask`). В UI диагностики добавлен переключатель `read_only_mode`, а `backup_bridge.rs` разделён с `backup_helpers.rs`.
+- **Причина:** устраняет риск порчи открытой БД на Windows, зависания `.asrbox.lock`, блокировки Tokio-потоков и простаивания слотов очереди без единой новой зависимости.
+
 
 
 

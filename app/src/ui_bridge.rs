@@ -20,8 +20,7 @@ use crate::settings_bridge::load_and_bind_settings;
 use crate::workers::{
     format_clean_changelog_preview, spawn_metrics_loop, trigger_archiver_selftest,
     trigger_log_viewer_refresh, trigger_network_selftest, trigger_redacted_log_export,
-    trigger_sqlite_selftest, trigger_update_check, trigger_userdata_backup_before_update,
-    AppContext,
+    trigger_sqlite_selftest, AppContext,
 };
 use crate::MainWindow;
 
@@ -54,6 +53,8 @@ pub fn bind_ui(ui: &MainWindow, ctx: Arc<AppContext>, startup_report: &StartupRe
     bind_diag_and_logs(ui, Arc::clone(&ctx));
     bind_queue_and_explorer(ui, Arc::clone(&ctx), sel);
     bind_network_and_platform(ui, Arc::clone(&ctx));
+    crate::update_bridge::bind_updates(ui, Arc::clone(&ctx));
+    crate::backup_bridge::bind_backups(ui, Arc::clone(&ctx));
 
     crate::phone_backup::bind_phone_ui(ui, Arc::clone(&ctx));
     spawn_metrics_loop(ui.as_weak(), ctx);
@@ -115,20 +116,6 @@ fn bind_diag_and_logs(ui: &MainWindow, ctx: Arc<AppContext>) {
         let c = Arc::clone(&ctx);
         ui.on_copy_redacted_log(move || {
             trigger_redacted_log_export(weak.clone(), Arc::clone(&c));
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        ui.on_check_updates(move || {
-            trigger_update_check(weak.clone(), Arc::clone(&c));
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        ui.on_backup_userdata(move || {
-            trigger_userdata_backup_before_update(weak.clone(), Arc::clone(&c));
         });
     }
 }

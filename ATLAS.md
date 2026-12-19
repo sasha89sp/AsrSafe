@@ -16,7 +16,7 @@
 │
 ├── .github/workflows/
 │   ├── ci.yml                      # Быстрый CI (fmt, clippy, nextest, slint, docs)
-│   ├── release.yml                 # Релиз x86_64-pc-windows-msvc portable .exe + SHA-256
+│   ├── release.yml                 # Мультиплатформенные релизы (RC/Final ThinLTO, checksums.txt)
 │   └── android.yml                 # Сборка Android APK (arm64-v8a cargo-ndk + Gradle 8.9)
 │
 ├── assets/icons/
@@ -86,7 +86,13 @@
 │       │   ├── terabox_protocol.rs # DTO, errno, jsToken парсер, multipart-билдер
 │       │   ├── gdrive.rs           # GoogleDriveTransport (OAuth2 + Shared Folder + прокси)
 │       │   └── dropbox.rs          # DropboxTransport (API v2 upload_session + прокси)
-│       └── updater.rs              # GitHub Releases, SemVer, SHA-256, UserData backup, self-replace
+│       ├── full_backup.rs          # Полный бэкап (VACUUM INTO), pre_upgrade, ротация 5/3, restore, WebDAV
+│       ├── full_backup_disk.rs     # Проверка свободного места (sysinfo) и отложенный .pending_restore БД
+│       ├── full_backup_tests.rs    # Модульные тесты ротации, расписания и manifest.json
+│       ├── github_source.rs        # Атомарное скачивание исходников GitHub (main→master, direct→proxy)
+│       ├── updater.rs              # GitHub Releases API, нормализация репо, пререлизы, checksums.txt, .part
+│       ├── updater_tests.rs        # Модульные тесты нормализации репо, checksums.txt и ОС/арх.
+│       └── updater_apply.rs        # Применение обновлений (PE/ZIP, .old.exe, откат Windows/macOS/Android)
 │
 ├── platform/                       # Слой 3: Единственный ОС-зависимый слой
 │   ├── Cargo.toml
@@ -108,6 +114,8 @@
 │   └── src/
 │       ├── lib.rs                  # Общий bootstrap (Desktop + android_main для cdylib)
 │       ├── main.rs                 # Компактная точка входа Desktop / Windows portable
+│       ├── backup_bridge.rs        # Мост полного бэкапа, pre_upgrade, расписания, исходников и restore
+│       ├── backup_helpers.rs       # Список WebDAV, обновление меток UI и сохранение настроек/read-only
 │       ├── cloud_actions.rs        # Сборка CloudTransport и живая очистка корзины TeraBox
 │       ├── crud_bridge.rs          # Живой CRUD облаков (VecModel) и создание/открытие vault.enc
 │       ├── explorer_actions.rs     # Листинг облака/локального LastRun, mkdir, поиск index.zip, safe restore
@@ -115,12 +123,14 @@
 │       ├── phone_adb_actions.rs    # Оркестрация режима «Максимум (ADB / Wi-Fi ADB / Root)»
 │       ├── phone_backup.rs         # Оркестрация бэкапа Android (MTP и маршрутизация ADB)
 │       ├── phone_lan_actions.rs    # Wi-Fi LAN приёмник (Windows) и Android On-Device отправка
-│       ├── pipeline.rs             # Конвейер очереди (ZIP64+TAR+AES, пауза, ETA, USB, облако)
+│       ├── pipeline.rs             # Параллельный 2-слотовый конвейер очереди (докачка, .asrbox.lock)
+│       ├── pipeline_ops.rs         # Санитизация USB, WakeGuard, игры, отложенный старт, retry, лимит
 │       ├── pipeline_ui.rs          # Обновление UI очереди (2 слота, ETA, буфер, мини-лог, питание)
 │       ├── settings_bridge.rs      # Загрузка/сохранение настроек Windows, rev #N, .asrbox.lock, .conf
 │       ├── task_crud.rs            # Модальный CRUD задач и нативный выбор исходной папки
 │       ├── ui_bridge.rs            # Оркестратор связки Slint ↔ Tokio (фильтры, диагностика, телефон)
-│       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления sasha89sp/AsrSafe, лог)
+│       ├── update_bridge.rs        # Тихая проверка (+2.5с), двухшаговое обновление, WAL checkpoint
+│       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, лог)
 │
 ├── android/                        # Gradle-обёртка и нативные компоненты Android APK
 │   ├── settings.gradle.kts
@@ -129,11 +139,13 @@
 │   └── app/
 │       ├── build.gradle.kts        # arm64-v8a, jniLibs, minSdk 26 / targetSdk 34
 │       └── src/main/
-│           ├── AndroidManifest.xml # NativeActivity + ForegroundService(dataSync) + WAKE_LOCK
+│           ├── AndroidManifest.xml # NativeActivity + ForegroundService + REQUEST_INSTALL_PACKAGES + ApkProvider
 │           ├── java/app/asrsafe/
 │           │   ├── MainActivity.kt # ASRSAFE_FILES_DIR + read-only разрешения + статус
-│           │   ├── AsrSafeForegroundService.kt # WakeLock и FileObserver на .export_request
-│           │   └── AsrSafeDeviceExporter.kt    # Kotlin экспорт status/vcf/SMS/CallLog/packages
+│           │   ├── AsrSafeForegroundService.kt # WakeLock и FileObserver (.export_request / .install_apk_request)
+│           │   ├── AsrSafeDeviceExporter.kt    # Kotlin экспорт status/vcf/SMS/CallLog/packages
+│           │   ├── AsrSafeApkProvider.kt       # Zero-dependency read-only ContentProvider для APK из Updates/
+│           │   └── AsrSafeApkInstaller.kt      # Проверка REQUEST_INSTALL_PACKAGES и запуск установщика APK
 │           └── res/                # Adaptive icons «Замок-Блок» и strings.xml
 │
 └── ui/                             # Слой 5: Чистый Slint UI
@@ -150,7 +162,8 @@
     ├── tab_sync.slint              # Вкладка «Задачи и Облака» (vault.enc + карточки + модалки)
     ├── tab_queue.slint             # Вкладка «Активная очередь» (пауза, ETA, 2 слота, мини-лог)
     ├── tab_explorer.slint          # Вкладка «Проводник облака» (листинг, mkdir, поиск, выбор пакета)
-    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления» (CPU-уровень, фильтры логов, релизы)
+    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления» (CPU-уровень, фильтры логов)
+    ├── updates_backup_card.slint   # Карточка 2-шаговых обновлений GitHub и полного бэкапа/исходников
     ├── tab_platform.slint          # Вкладка «Система и ОС» (прокси/AWG, тумблеры Windows, Android)
     └── main.slint                  # Адаптивное окно (1140/540/390px) и привязки к Rust
 ```

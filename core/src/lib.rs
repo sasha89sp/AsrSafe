@@ -24,8 +24,9 @@ pub use diagnostics::{
 };
 pub use events::{AppEvent, HealthState, StartupReport, StartupStep, StartupStepEntry};
 pub use models::{
-    AppSettings, BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute,
-    PackMode, SidebarMode, StatusBarPosition, ThemeMode, UsbFallbackRule, UsbTargetMatcher,
+    AppSettings, BackupSchedule, BackupStrategy, BackupTask, CloudAccount, CloudProviderKind,
+    NetworkRoute, PackMode, SidebarMode, StatusBarPosition, ThemeMode, UsbFallbackRule,
+    UsbTargetMatcher,
 };
 pub use phone::{
     BackupCapability, PhoneBackupPreset, PhoneBackupTask, PhoneCategory, PhoneDelta, PhoneDevice,

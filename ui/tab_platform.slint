@@ -51,6 +51,7 @@ export component TabPlatform inherits Rectangle {
     callback toggle-bottom-nav();
     callback preview-startup-error();
     callback android-refresh-device();
+    callback android-request-permissions();
     callback android-send-lan();
     callback android-backup-cloud();
 
@@ -94,7 +95,6 @@ export component TabPlatform inherits Rectangle {
 
         Flickable {
             vertical-stretch: 1;
-            clip: true;
             content-height: body.preferred-height;
 
             body := VerticalLayout {
@@ -372,6 +372,7 @@ export component TabPlatform inherits Rectangle {
                     pin-input <=> root.lan-pin-input;
                     include-obb <=> root.phone-cat-apks;
                     refresh-clicked => { root.android-refresh-device(); }
+                    request-permissions-clicked => { root.android-request-permissions(); }
                     send-lan-clicked => { root.android-send-lan(); }
                     backup-cloud-clicked => { root.android-backup-cloud(); }
                 }

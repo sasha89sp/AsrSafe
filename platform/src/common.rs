@@ -14,6 +14,8 @@ pub struct PlatformPaths {
     pub vault_path: PathBuf,
     pub logs_dir: PathBuf,
     pub tmp_chunks_dir: PathBuf,
+    pub updates_dir: PathBuf,
+    pub backups_dir: PathBuf,
     pub crash_log_path: PathBuf,
 }
 
@@ -26,6 +28,8 @@ impl PlatformPaths {
             vault_path: data_dir.join("vault.enc"),
             crash_log_path: logs_dir.join("crash.log"),
             tmp_chunks_dir: data_dir.join(".tmp_chunks"),
+            updates_dir: data_dir.join("Updates"),
+            backups_dir: data_dir.join("Backups"),
             logs_dir,
             data_dir,
         }
@@ -35,6 +39,8 @@ impl PlatformPaths {
         std::fs::create_dir_all(&self.data_dir)?;
         std::fs::create_dir_all(&self.logs_dir)?;
         std::fs::create_dir_all(&self.tmp_chunks_dir)?;
+        std::fs::create_dir_all(&self.updates_dir)?;
+        std::fs::create_dir_all(&self.backups_dir)?;
         Ok(())
     }
 

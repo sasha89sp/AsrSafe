@@ -159,9 +159,7 @@ pub fn spawn_explorer_list(
             .and_then(|s| s.list_clouds().ok())
             .and_then(|list| list.into_iter().find(|c| c.kind == kind));
         let Some(account) = cloud else {
-            let msg = format!(
-                "Нет аккаунта {kind:?}. Добавьте его на вкладке «Задачи и Облака»."
-            );
+            let msg = format!("Нет аккаунта {kind:?}. Добавьте его на вкладке «Задачи и Облака».");
             push_explorer_rows(&weak, "/".to_string(), msg, Vec::new(), selected);
             return;
         };
@@ -355,13 +353,16 @@ pub fn spawn_safe_restore(
             .and_then(|v| v.get("archive.password").map(String::from));
 
         let msg = tokio::task::spawn_blocking(move || {
-            let explicit = selected.map(PathBuf::from).filter(|p| p.is_file()).map(|p| {
-                let manifest = p
-                    .parent()
-                    .map(|d| d.join(MANIFEST_NAME))
-                    .unwrap_or_default();
-                (p, manifest)
-            });
+            let explicit = selected
+                .map(PathBuf::from)
+                .filter(|p| p.is_file())
+                .map(|p| {
+                    let manifest = p
+                        .parent()
+                        .map(|d| d.join(MANIFEST_NAME))
+                        .unwrap_or_default();
+                    (p, manifest)
+                });
             let Some((archive_path, manifest_path)) =
                 explicit.or_else(|| find_first_batch_and_manifest(&last_run))
             else {

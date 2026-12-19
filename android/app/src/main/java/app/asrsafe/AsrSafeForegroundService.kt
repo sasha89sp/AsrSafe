@@ -69,21 +69,39 @@ class AsrSafeForegroundService : Service() {
     private fun startFlagObserver() {
         val dir = dataDir()
         val mask = FileObserver.CREATE or FileObserver.DELETE or FileObserver.MODIFY or FileObserver.MOVED_TO
+        val handleEvent = { event: Int, path: String? ->
+            if (path == null || path == WAKE_FLAG_NAME) {
+                syncWakeLockFromMarker()
+            }
+            val writeEvent = (event and (FileObserver.CREATE or FileObserver.MODIFY or FileObserver.MOVED_TO)) != 0
+            if (writeEvent && path == AsrSafeApkInstaller.INSTALL_FLAG) {
+                Thread {
+                    AsrSafeApkInstaller.handleInstallRequest(
+                        this,
+                        File(dir, AsrSafeApkInstaller.INSTALL_FLAG),
+                    )
+                }.start()
+            }
+            if (writeEvent && path == MainActivity.REQUEST_PERMS_FLAG) {
+                File(dir, MainActivity.REQUEST_PERMS_FLAG).delete()
+                val reqIntent = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(MainActivity.EXTRA_REQUEST_SENSITIVE_PERMS, true)
+                }
+                runCatching { startActivity(reqIntent) }
+            }
+        }
         observer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             object : FileObserver(dir, mask) {
                 override fun onEvent(event: Int, path: String?) {
-                    if (path == null || path == WAKE_FLAG_NAME) {
-                        syncWakeLockFromMarker()
-                    }
+                    handleEvent(event, path)
                 }
             }
         } else {
             @Suppress("DEPRECATION")
             object : FileObserver(dir.absolutePath, mask) {
                 override fun onEvent(event: Int, path: String?) {
-                    if (path == null || path == WAKE_FLAG_NAME) {
-                        syncWakeLockFromMarker()
-                    }
+                    handleEvent(event, path)
                 }
             }
         }

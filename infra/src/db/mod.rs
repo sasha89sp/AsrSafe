@@ -69,6 +69,17 @@ impl SqliteStore {
         }
     }
 
+    /// Проверяет целостность отдельного файла SQLite в режиме только для чтения.
+    pub fn verify_sqlite_file_integrity(path: &Path) -> Result<(), DbError> {
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let res: String = conn.query_row("PRAGMA integrity_check;", [], |row| row.get(0))?;
+        if res.eq_ignore_ascii_case("ok") {
+            Ok(())
+        } else {
+            Err(DbError::IntegrityFailed(res))
+        }
+    }
+
     /// Создаёт безопасный консистентный снимок БД для отправки в облако.
     pub fn export_snapshot(&self, dest: &Path) -> Result<(), DbError> {
         if dest.exists() {
@@ -76,6 +87,18 @@ impl SqliteStore {
         }
         let dest_str = dest.to_string_lossy().to_string();
         self.conn.execute("VACUUM INTO ?1", params![dest_str])?;
+        Ok(())
+    }
+
+    /// Сбрасывает и усекает WAL-журнал SQLite перед заменой бинарника или восстановлением БД.
+    pub fn wal_checkpoint_truncate(&self) -> Result<(), DbError> {
+        let mut stmt = self.conn.prepare("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        let _ = stmt.query_row([], |row| {
+            let _busy: i64 = row.get(0)?;
+            let _log: i64 = row.get(1)?;
+            let _chk: i64 = row.get(2)?;
+            Ok(())
+        });
         Ok(())
     }
 

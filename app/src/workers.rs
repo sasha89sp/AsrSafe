@@ -11,7 +11,6 @@ use tokio::runtime::Runtime;
 
 use asrsafe_infra::archiver::run_archiver_self_test;
 use asrsafe_infra::logging::build_redacted_log_export;
-use asrsafe_infra::updater::{check_github_release, UpdateCheckResult};
 use asrsafe_infra::{AwgTunnelManager, BottleneckAnalyzer, ProxyConfig, SecretsVault, SqliteStore};
 use asrsafe_platform::PlatformPaths;
 
@@ -19,6 +18,13 @@ use crate::MainWindow;
 
 pub const GITHUB_OWNER: &str = "sasha89sp";
 pub const GITHUB_REPO: &str = "AsrSafe";
+
+/// Текущая версия сборки (учитывает RC-тег из CI `ASRSAFE_BUILD_VERSION`).
+pub fn app_version() -> &'static str {
+    option_env!("ASRSAFE_BUILD_VERSION")
+        .unwrap_or(env!("CARGO_PKG_VERSION"))
+        .trim_start_matches('v')
+}
 
 pub struct AppContext {
     pub paths: PlatformPaths,
@@ -168,66 +174,6 @@ pub fn trigger_redacted_log_export(weak: Weak<MainWindow>, ctx: Arc<AppContext>)
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(ui) = weak.upgrade() {
                 ui.set_toast_text(status.into());
-            }
-        });
-    });
-}
-
-pub fn trigger_update_check(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    let runtime = Arc::clone(&ctx.runtime);
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    runtime.spawn(async move {
-        let status = match check_github_release(GITHUB_OWNER, GITHUB_REPO, &current).await {
-            Ok(UpdateCheckResult::UpToDate { current_version }) => {
-                format!("Актуальная версия: v{current_version} ({GITHUB_OWNER}/{GITHUB_REPO})")
-            }
-            Ok(UpdateCheckResult::UpdateAvailable { latest_version, .. }) => {
-                format!("Доступна версия: {latest_version} (требуется проверка SHA-256)")
-            }
-            Err(err) => {
-                tracing::warn!(
-                    target: "asrsafe::updater",
-                    error = %err,
-                    "Проверка обновлений недоступна"
-                );
-                format!(
-                    "Нет ответа от {GITHUB_OWNER}/{GITHUB_REPO} Releases (проверьте сеть)."
-                )
-            }
-        };
-        let _ = slint::invoke_from_event_loop(move || {
-            if let Some(ui) = weak.upgrade() {
-                ui.set_update_status(status.into());
-            }
-        });
-    });
-}
-
-pub fn trigger_userdata_backup_before_update(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    let runtime = Arc::clone(&ctx.runtime);
-    let data_dir = ctx.paths.data_dir.clone();
-    let backup_zip = ctx
-        .paths
-        .data_dir
-        .join(".tmp_chunks")
-        .join("UserData_pre_update.zip");
-    runtime.spawn(async move {
-        let res = tokio::task::spawn_blocking(move || {
-            asrsafe_infra::updater::backup_userdata_dir(&data_dir, &backup_zip)
-        })
-        .await;
-        let msg = match res {
-            Ok(Ok(packed)) => format!(
-                "Бэкап UserData создан ({} файлов, SHA-256: {}...)",
-                packed.packed_files.len(),
-                &packed.archive_sha256[..10.min(packed.archive_sha256.len())]
-            ),
-            Ok(Err(err)) => format!("Ошибка автобэкапа UserData: {err}"),
-            Err(err) => format!("Поток автобэкапа прерван: {err}"),
-        };
-        let _ = slint::invoke_from_event_loop(move || {
-            if let Some(ui) = weak.upgrade() {
-                ui.set_toast_text(msg.into());
             }
         });
     });
