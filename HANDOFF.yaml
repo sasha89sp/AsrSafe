@@ -33,6 +33,7 @@ completed:
   - Мгновенные диалоги папок/файлов на Windows (`platform/src/windows_dialogs.rs` + `windows.rs`): переход с `powershell.exe` на прямой вызов Win32 C API (`SHBrowseForFolderW`, `SHGetPathFromIDListW`, `GetOpenFileNameW` с `OFN_NOCHANGEDIR` и корректной проверкой `CoInitializeEx`), устранение задержки 2–3 с
   - Поддержка произвольного локального и USB-хранилища: кнопка «Обзор…» для целевого хранилища в модалке задачи (`ui.on_browse_task_target`), кнопка «+ Папка / USB» на вкладке синхронизации, валидация пути `LocalUsb` и `cargo fmt` выравнивание `crud_bridge.rs`, `resolve_usb_target_dir` в `pipeline_ops.rs`, проверка ошибок записи на USB и удаление дубликата архива из `LastRun`, открытие настроенной папки `LocalUsb` в проводнике (`explorer_actions.rs`)
   - Интерактивные инструкции по хранилищам: подсказка `? Как взять ndus` в форме TeraBox с пошаговой 4-этапной инструкцией (F12 → Application → Cookies → ndus, `wrap: word-wrap`) и модальное окно `StorageHelpModal` (`? Справка` рядом с заголовком Хранилищ) с памятками по TeraBox, WebDAV и локальным дискам
+  - Исправление предупреждений Slint и ошибок компиляции CI (Win32 + pipeline): перенос padding: 10px с Rectangle на VerticalLayout в ui/sync_modals.slint (CloudEditModal, StorageHelpModal); замена сопоставления Ok(()) на Ok(_) для Result<UsbWriteResult, UsbError> в app/src/pipeline.rs; исправление поля ofn.lpstr_title вместо ofn.lpsz_title в platform/src/windows_dialogs.rs; все файлы <500 строк и rustfmt max_width=100
 
 verification_status:
   rust_toolchain_local: unavailable_in_container

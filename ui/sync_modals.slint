@@ -164,8 +164,9 @@ export component CloudEditModal inherits Rectangle {
             }
 
             if root.kind-idx == 1 && root.show-terabox-help : Rectangle {
-                border-radius: 8px; background: Theme.bg-hover; border-width: 1px; border-color: Theme.border; padding: 10px;
+                border-radius: 8px; background: Theme.bg-hover; border-width: 1px; border-color: Theme.border;
                 VerticalLayout {
+                    padding: 10px;
                     spacing: 3px;
                     Text { text: "Инструкция: как скопировать Cookie ndus из браузера"; color: Theme.accent; font-size: 11px; font-weight: 700; wrap: word-wrap; }
                     Text { text: "1. Войдите на terabox.com / 1024terabox.com в браузере (Chrome / Edge / Firefox).\n2. Нажмите F12 на странице → вкладка Application (или Хранилище).\n3. В меню слева: Cookies → https://www.terabox.com.\n4. Дважды кликните по значению ndus, скопируйте и вставьте в поле выше."; color: Theme.text-main; font-size: 10px; wrap: word-wrap; }
@@ -449,8 +450,9 @@ export component StorageHelpModal inherits Rectangle {
             }
 
             Rectangle {
-                border-radius: 8px; background: Theme.bg-hover; padding: 10px;
+                border-radius: 8px; background: Theme.bg-hover;
                 VerticalLayout {
+                    padding: 10px;
                     spacing: 6px;
                     VerticalLayout {
                         spacing: 2px;

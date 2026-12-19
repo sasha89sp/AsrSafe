@@ -289,7 +289,7 @@ pub fn spawn_backup_pipeline(
                         &job.batch.archive_name,
                         &job.archive_sha256,
                     ) {
-                        Ok(()) => usb_ok = true,
+                        Ok(_) => usb_ok = true,
                         Err(err) if up_transport.is_none() => {
                             push_mini_log(&up_weak, &mut log_buf, format!("[ERR] USB: {err}"));
                             out.completed = false;

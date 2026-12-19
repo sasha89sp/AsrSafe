@@ -13,6 +13,7 @@
 - Мгновенный выбор папок и файлов на Windows (`platform/src/windows.rs`): переход на прямой вызов Win32 C API (`SHBrowseForFolderW`, `SHGetPathFromIDListW`, `GetOpenFileNameW` через `shell32.dll`, `ole32.dll`, `comdlg32.dll`), устранена 2–3-секундная задержка от вызова `powershell.exe`.
 - Поддержка произвольного локального и USB-хранилища: добавлена кнопка «Обзор…» для целевого хранилища в диалоге создания/редактирования задачи, кнопка «+ Папка / USB» на главной вкладке, автоматическая привязка к `CloudProviderKind::LocalUsb` и запись архивов/index/manifest/README прямо в выбранную папку в `pipeline.rs`.
 - Интерактивные инструкции по хранилищам: добавлена подсказка `? Как взять ndus` в форму TeraBox с пошаговой 4-этапной инструкцией (F12 → Application → Cookies → ndus) и модальное окно `StorageHelpModal` (`? Справка` рядом с заголовком Хранилищ) с памятками по TeraBox, WebDAV и локальным дискам.
+- Устранены замечания CI и компиляции: перенесён padding с элементов Rectangle на VerticalLayout в ui/sync_modals.slint, исправлено сопоставление Result<UsbWriteResult, UsbError> в конвейере записи app/src/pipeline.rs, скорректировано обращение к полю lpstr_title в структуре OpenFileNameW (platform/src/windows_dialogs.rs).
 
 ## [1.0.0] - 2026-12-18
 ### Добавлено (Этап 1 — Ядро, База, Диагностика и CI)

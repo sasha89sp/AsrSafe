@@ -120,7 +120,7 @@ pub fn pick_file_dialog(title: &str, filter: &str) -> Option<String> {
     unsafe {
         let mut ofn: OpenFileNameW = std::mem::zeroed();
         ofn.l_struct_size = std::mem::size_of::<OpenFileNameW>() as u32;
-        ofn.lpsz_title = title_wide.as_ptr();
+        ofn.lpstr_title = title_wide.as_ptr();
         ofn.lpstr_filter = if filter_wide.is_empty() {
             std::ptr::null()
         } else {
