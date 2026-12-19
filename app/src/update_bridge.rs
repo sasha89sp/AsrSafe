@@ -42,11 +42,6 @@ pub fn load_update_settings_to_ui(ui: &MainWindow, ctx: &AppContext) {
 }
 
 /// Тихая фоновая проверка через ~2.5 с после запуска (не блокирует старт).
-pub fn spawn_startup_update_check(weak: Weak<MainWindow>, ctx: Arc<AppContext>) {
-    let state = Arc::new(Mutex::new(UpdateState::default()));
-    spawn_startup_update_check_with_state(weak, ctx, state);
-}
-
 pub fn spawn_startup_update_check_with_state(
     weak: Weak<MainWindow>,
     ctx: Arc<AppContext>,
