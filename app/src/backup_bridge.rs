@@ -101,7 +101,10 @@ pub async fn run_full_backup_blocking(ctx: Arc<AppContext>) -> Result<String, St
             16 * 1024 * 1024
         };
         check_free_disk_space(&ctx_b.paths.backups_dir, min_bytes).map_err(|e| e.to_string())?;
-        let store = ctx_b.store.lock().map_err(|_| "SQLite занята".to_string())?;
+        let store = ctx_b
+            .store
+            .lock()
+            .map_err(|_| "SQLite занята".to_string())?;
         create_full_backup(
             &store,
             &ctx_b.paths.data_dir,
