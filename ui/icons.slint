@@ -1,4 +1,4 @@
-// Фирменный логотип «Замок-Блок» (чистый вектор Slint, без внешних зависимостей).
+// Векторные иконки Slint (чистый Path 24x24, без битых emoji-глифов).
 
 export component LockBlockLogo inherits Rectangle {
     in property <length> size: 22px;
@@ -9,7 +9,6 @@ export component LockBlockLogo inherits Rectangle {
     border-width: 1px;
     border-color: #ffffff38;
 
-    // Дужка замка
     Rectangle {
         x: parent.width * 0.34;
         y: parent.height * 0.20;
@@ -21,7 +20,6 @@ export component LockBlockLogo inherits Rectangle {
         background: transparent;
     }
 
-    // Белый блок замка
     Rectangle {
         x: parent.width * 0.25;
         y: parent.height * 0.42;
@@ -30,7 +28,6 @@ export component LockBlockLogo inherits Rectangle {
         border-radius: parent.width * 0.11;
         background: #ffffff;
 
-        // Скважина
         Rectangle {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
@@ -40,4 +37,99 @@ export component LockBlockLogo inherits Rectangle {
             background: #0f172a;
         }
     }
+}
+
+component StrokeIcon inherits Path {
+    in property <length> size: 16px;
+    in property <color> tint: #8a97ab;
+    in property <length> stroke-w: 1.7px;
+    width: size;
+    height: size;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: tint;
+    stroke-width: stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+}
+
+export component CloudIcon inherits StrokeIcon {
+    commands: "M7 18h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7.1 8.5 3.5 3.5 0 0 0 7 18Z";
+}
+
+export component UploadIcon inherits StrokeIcon {
+    commands: "M12 16V4M7 9l5-5 5 5M4 20h16";
+}
+
+export component FolderIcon inherits StrokeIcon {
+    commands: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z";
+}
+
+export component PulseIcon inherits StrokeIcon {
+    commands: "M3 12h4l3-7 4 14 3-7h4";
+}
+
+export component SettingsIcon inherits StrokeIcon {
+    commands: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z";
+}
+
+export component UsbIcon inherits StrokeIcon {
+    commands: "M12 20V5M9 8l3-3 3 3M12 15l-4-2.5V10M12 13l4-2.5V9M10 20h4";
+}
+
+export component PhoneIcon inherits StrokeIcon {
+    commands: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M11 17h2";
+}
+
+export component ShieldIcon inherits StrokeIcon {
+    commands: "M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3Z M9 12l2 2 4-4";
+}
+
+export component SearchIcon inherits StrokeIcon {
+    commands: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-4.2-4.2";
+}
+
+export component LockIcon inherits StrokeIcon {
+    commands: "M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z M8 11V8a4 4 0 0 1 8 0v3";
+}
+
+export component PlayIcon inherits StrokeIcon {
+    commands: "M7 5l12 7-12 7V5Z";
+}
+
+export component PauseIcon inherits StrokeIcon {
+    commands: "M8 5v14M16 5v14";
+}
+
+export component CloseIcon inherits StrokeIcon {
+    commands: "M6 6l12 12M18 6L6 18";
+}
+
+export component PlusIcon inherits StrokeIcon {
+    commands: "M12 5v14M5 12h14";
+}
+
+export component CheckIcon inherits StrokeIcon {
+    commands: "M5 12l5 5 9-10";
+}
+
+export component MenuIcon inherits StrokeIcon {
+    commands: "M4 7h16M4 12h16M4 17h16";
+}
+
+export component RefreshIcon inherits StrokeIcon {
+    commands: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6";
+}
+
+export component SunMoonIcon inherits StrokeIcon {
+    commands: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z";
+}
+
+export component FileIcon inherits StrokeIcon {
+    commands: "M6 3h8l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v5h5";
 }

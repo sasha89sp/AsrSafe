@@ -115,3 +115,11 @@ pub fn open_android_phone_source(
         "Локальный источник Android доступен только на Android".to_string(),
     ))
 }
+
+pub fn pick_folder_dialog(_title: &str) -> Option<String> {
+    None
+}
+
+pub fn pick_file_dialog(_title: &str, _filter: &str) -> Option<String> {
+    None
+}

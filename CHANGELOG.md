@@ -79,6 +79,18 @@
 - В `android/app/build.gradle.kts` и `.github/workflows/android.yml` добавлена опциональная подпись `app-release.apk` через секреты GitHub Actions (`ANDROID_KEYSTORE_*`) с автоматическим fallback на `app-debug.apk`.
 - Актуализирован `BUGS.md` с честными ограничениями MTP, ADB (Android 12–15+), прав SMS/звонков и UDP-маяка в Wi-Fi.
 
+### Улучшено (Переработка интерфейса Fluent и исправления по скриншотам Windows)
+- Исправлен расчёт нагрузки CPU в `infra/src/metrics.rs`: деление на число логических ядер, пропуск первого прогревочного замера и ограничение `0–100%` (устранены ложные `100.0%–266.7%` в простое); добавлена цветовая индикация порога CPU (`cpu-level`) и список медленных операций `>100 мс`.
+- Переработаны все векторные 24×24 иконки (`ui/icons.slint`), убраны сломанные символы `□`/`⚙` и дублирующаяся верхняя полоса (`TopToolbar` + `SidebarPanel` в `ui/sidebar.slint`), сокращён путь в карточке здоровья (`Portable • .\UserData\`).
+- В `ui/widgets.slint` исправлено растягивание кнопок на всю ширину экрана (`horizontal-stretch: 0`), добавлены плейсхолдеры и фокус-рамка в `InputField`, выровнены анимированные переключатели `ToggleRow`.
+- Добавлены нативные Windows-диалоги выбора папки и файла `.conf` (`platform/src/windows.rs`, WinForms через PowerShell с `CREATE_NO_WINDOW`, 0 новых крейтов) с безопасным `None` fallback на других ОС.
+- В «Задачи и Облака» добавлены модальные формы редактирования облаков и задач (`ui/sync_modals.slint`, `app/src/task_crud.rs`, `app/src/crud_bridge.rs`) и умная кнопка `Создать`/`Открыть` для `vault.enc`.
+- В «Активную очередь» добавлены кооперативная пауза/продолжение, выбор режима `USB → Облако` / `SSD-буфер`, расчёт ETA, 2 слота конвейера и живой мини-лог (`app/src/pipeline.rs`, `app/src/pipeline_ui.rs`).
+- В «Проводник облака» добавлены живой листинг каталогов (`CloudTransport::list_dir` / локальный `UserData/LastRun`), создание папок, быстрые фильтры (`.pdf`, `.docx`, `.jpg`, `Batch_`) и явный выбор пакета восстановления (`app/src/explorer_actions.rs`).
+- В «Диагностике» добавлены фильтры логов по категории (`Сеть`/`БД`/`Архив`/`Телефон`) и тексту, автоподгрузка логов при старте, чистый предпросмотр `CHANGELOG.md` без сырого Markdown и корректный репозиторий обновлений `sasha89sp/AsrSafe` (`app/src/workers.rs`).
+- В «Система и ОС» добавлены живые Windows-переключатели (`minimize_to_tray`, пауза в полноэкранных играх, `Wake Lock`, отложенный старт, лимит скорости, автозапуск, экспорт памятки), проверка `.asrbox.lock` и отображение `rev #N` (`app/src/settings_bridge.rs`, `app/src/network_bridge.rs`).
+- Разросшиеся файлы разделены на чистые подмодули строго `<500` строк (`ui/types.slint`, `ui/sidebar.slint`, `ui/sync_modals.slint`, `app/src/explorer_actions.rs`, `app/src/network_bridge.rs`, `app/src/pipeline_ui.rs`, `app/src/settings_bridge.rs`, `app/src/task_crud.rs`).
+
 
 
 

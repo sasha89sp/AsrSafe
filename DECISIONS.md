@@ -80,6 +80,14 @@
 - **Решение:** расширить существующий паттерн `FileObserver` (ADR-015) в `AsrSafeForegroundService.kt` и `AsrSafeDeviceExporter.kt` (чистый Kotlin, ADR-016): Kotlin формирует read-only `status.json` (батарея, зарядка, Wi-Fi, температура, разрешения, наличие `su`) и по маркеру `.export_request` выгружает `contacts.vcf`, `sms_and_calls.json`, `packages.json` в `filesDir/AsrSafe/device_bridge/exports/`. Rust-слой `platform/src/android/phone_source.rs` (`AndroidPhoneSource`) и `DeviceHealthState::evaluate_guards` обеспечивают паузу при батарее `<20%`, перегреве `>=43°C`, отключении Wi-Fi или зарядки.
 - **Причина:** сохраняет минимальный размер APK без тяжёлого `jni`-крейта, строго соблюдает стек Rust + Slint + Kotlin и не рискует изменением или удалением пользовательских данных.
 
+## ADR-021: Нормализация CPU, нативные WinForms-диалоги без новых крейтов и модульная переработка Fluent Slint UI
+- **Решение:**
+  1. В `infra/src/metrics.rs` делить `sysinfo::Process::cpu_usage()` на число логических ядер (`available_parallelism`), пропускать первый warmup-тик, ограничивать диапазон `0.0..=100.0` и передавать `cpu-level` (`0`/`1`/`2`) + `format_slow_ops()` в UI.
+  2. Реализовать `pick_folder_dialog` / `pick_file_dialog` в `platform/src/windows.rs` через `powershell.exe -NoProfile -STA` + `System.Windows.Forms` с `CREATE_NO_WINDOW` (`0x0800_0000`) и мягкой деградацией (`None`) на Android/fallback — **0 новых зависимостей в `Cargo.toml`**.
+  3. Переработать Slint UI: чистые векторные `Path` 24×24 иконки (`ui/icons.slint`), нерастягивающиеся кнопки (`horizontal-stretch: 0`), `InputField` с плейсхолдерами, единый компактный `TopToolbar` (`ui/sidebar.slint`), модальные формы CRUD (`ui/sync_modals.slint`), пауза/ETA/2 слота/мини-лог очереди, живой листинг/mkdir проводника, чистый предпросмотр `CHANGELOG.md` и репозиторий `sasha89sp/AsrSafe`.
+  4. Разбить разросшиеся модули строго до `<500` строк: `ui/sidebar.slint`, `ui/sync_modals.slint`, `ui/types.slint`, `app/src/explorer_actions.rs`, `app/src/network_bridge.rs`, `app/src/pipeline_ui.rs`, `app/src/settings_bridge.rs`, `app/src/task_crud.rs`.
+- **Причина:** устраняет ложные 100%–266.7% CPU и визуальные дефекты на Windows, снижает лишнюю нагрузку при простое и сохраняет минимальный размер portable `.exe`.
+
 
 
 

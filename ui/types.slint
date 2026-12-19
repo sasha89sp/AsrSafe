@@ -1,0 +1,34 @@
+// Общие структуры моделей для списков Slint (синхронизируются с Rust через VecModel).
+
+export struct CloudCardData {
+    id: string,
+    name: string,
+    kind-label: string, // "WebDAV" | "TeraBox" | "GDrive" | "Dropbox" | "USB"
+    endpoint: string,
+    route-label: string, // "Прямое" | "HTTP" | "SOCKS5h" | "AWG"
+    status-text: string,
+    healthy: bool,
+    selected: bool,
+}
+
+export struct TaskCardData {
+    id: string,
+    name: string,
+    source-summary: string,
+    target-label: string,
+    strategy-label: string, // "INC" | "Full"
+    pack-label: string, // "Direct" | "AES" | "Split 3.8Г"
+    meta-text: string,
+    last-status: string,
+    usb-fallback: bool,
+    selected: bool,
+}
+
+export struct ExplorerRowData {
+    name: string,
+    full-path: string,
+    is-dir: bool,
+    size-label: string,
+    date-label: string,
+    selected: bool,
+}

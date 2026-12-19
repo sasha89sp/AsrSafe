@@ -1,148 +1,364 @@
-// Вкладка 3: Проводник облака и USB (Этап 2: провайдеры, index.zip, безопасное восстановление).
+// Вкладка 3: Проводник облака и USB (навигация, поиск index.zip, mkdir, безопасное восстановление).
 
 import { Theme } from "theme.slint";
-import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+import { ExplorerRowData } from "types.slint";
+import { FileIcon, FolderIcon, SearchIcon } from "icons.slint";
+import { ActionButton, FluentCard, InputField, StatusBadge } from "widgets.slint";
 
-export component TabExplorer inherits Flickable {
+export component TabExplorer inherits Rectangle {
     in-out property <int> provider-idx: 0; // 0=TeraBox, 1=WebDAV, 2=GDrive, 3=Dropbox, 4=USB
+    in property <string> current-path: "/";
+    in property <[ExplorerRowData]> rows: [];
+    in property <string> listing-status: "Нажмите «Обновить» для загрузки содержимого хранилища.";
+    in-out property <string> mkdir-name: "";
+    in property <string> selected-batch-label: "Не выбран (будет использован последний локальный)";
+
     in-out property <string> search-query: "";
     in property <string> search-result: "Введите имя файла для поиска внутри зашифрованного index.zip.";
     in-out property <bool> restore-to-new: true;
     in-out property <bool> apply-inc-deletions: true;
     in property <string> restore-status: "Восстановление по умолчанию создаёт новую папку *_Restored_YYYY-MM-DD.";
 
+    callback provider-changed(int);
+    callback refresh-listing();
+    callback navigate-up();
+    callback open-row(string, bool);
+    callback create-folder(string);
     callback search-clicked(string);
     callback clear-terabox-recycle();
     callback trigger-safe-restore();
 
-    content-height: content.preferred-height;
-
-    content := VerticalLayout {
-        padding: 14px;
-        spacing: 12px;
-        alignment: start;
-
-        VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: "Проводник облака и USB";
-                color: Theme.text-main;
-                font-size: 17px;
-                font-weight: 700;
-            }
-            Text {
-                text: "Выбор хранилища, поиск внутри 200 ГБ по index.zip и безопасное восстановление (SHA-256)";
-                color: Theme.text-muted;
-                font-size: 11px;
-                wrap: word-wrap;
-            }
-        }
-
-        // Переключатель облака / USB
-        FluentCard {
+    VerticalLayout {
+        // Закреплённый заголовок
+        Rectangle {
+            background: Theme.bg-app;
             VerticalLayout {
-                padding: 10px;
-                spacing: 8px;
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 10px;
                 HorizontalLayout {
-                    spacing: 6px;
-                    ActionButton { text: "TeraBox"; primary: root.provider-idx == 0; clicked => { root.provider-idx = 0; } }
-                    ActionButton { text: "WebDAV"; primary: root.provider-idx == 1; clicked => { root.provider-idx = 1; } }
-                    ActionButton { text: "GDrive"; primary: root.provider-idx == 2; clicked => { root.provider-idx = 2; } }
-                    ActionButton { text: "Dropbox"; primary: root.provider-idx == 3; clicked => { root.provider-idx = 3; } }
-                    ActionButton { text: "USB"; primary: root.provider-idx == 4; clicked => { root.provider-idx = 4; } }
-                }
-                if root.provider-idx == 0 : HorizontalLayout {
                     alignment: space-between;
-                    Text {
-                        text: "TeraBox: cookie ndus + auto jsToken + 3-этапная загрузка (лимит 4 ГБ)";
-                        color: Theme.text-muted;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                    }
-                    ActionButton {
-                        text: "Очистить корзину (10 дн.)";
-                        danger: true;
-                        clicked => { root.clear-terabox-recycle(); }
-                    }
-                }
-            }
-        }
-
-        // Поиск по index.zip
-        FluentCard {
-            VerticalLayout {
-                padding: 12px;
-                spacing: 8px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        height: 30px;
-                        border-radius: 6px;
-                        background: Theme.bg-input;
-                        border-width: 1px;
-                        border-color: Theme.border-strong;
-                        TextInput {
-                            x: 8px;
-                            y: 0px;
-                            width: parent.width - 16px;
-                            height: parent.height;
-                            text <=> root.search-query;
+                    spacing: 10px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: "Проводник облака и USB";
                             color: Theme.text-main;
-                            font-size: 12px;
-                            vertical-alignment: center;
+                            font-size: 18px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Просмотр папок, поиск внутри 200 ГБ по index.zip и безопасное восстановление (SHA-256)";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            overflow: elide;
                         }
                     }
-                    ActionButton {
-                        text: "Найти в index.zip";
-                        primary: true;
-                        clicked => { root.search-clicked(root.search-query); }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        ActionButton {
+                            text: "Обновить";
+                            compact: true;
+                            clicked => { root.refresh-listing(); }
+                        }
                     }
-                }
-                Text {
-                    text: root.search-result;
-                    color: Theme.text-muted;
-                    font-size: 11px;
-                    wrap: word-wrap;
                 }
             }
         }
 
-        // Безопасное восстановление
-        FluentCard {
-            VerticalLayout {
-                padding: 12px;
-                spacing: 8px;
-                HorizontalLayout {
-                    alignment: space-between;
-                    Text { text: "БЕЗОПАСНОЕ ВОССТАНОВЛЕНИЕ"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
-                    StatusBadge {
-                        text: root.restore-to-new ? "В новую папку" : "Перезапись!";
-                        bg: root.restore-to-new ? Theme.success-soft : Theme.danger-soft;
-                        fg: root.restore-to-new ? Theme.success : Theme.danger;
+        Rectangle { height: 1px; background: Theme.border; }
+
+        Flickable {
+            vertical-stretch: 1;
+            clip: true;
+            content-height: body.preferred-height;
+
+            body := VerticalLayout {
+                width: parent.width;
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+
+                // Выбор провайдера (компактные чипы)
+                FluentCard {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            ActionButton {
+                                text: "TeraBox";
+                                compact: true;
+                                primary: root.provider-idx == 0;
+                                clicked => { root.provider-idx = 0; root.provider-changed(0); }
+                            }
+                            ActionButton {
+                                text: "WebDAV";
+                                compact: true;
+                                primary: root.provider-idx == 1;
+                                clicked => { root.provider-idx = 1; root.provider-changed(1); }
+                            }
+                            ActionButton {
+                                text: "GDrive";
+                                compact: true;
+                                primary: root.provider-idx == 2;
+                                clicked => { root.provider-idx = 2; root.provider-changed(2); }
+                            }
+                            ActionButton {
+                                text: "Dropbox";
+                                compact: true;
+                                primary: root.provider-idx == 3;
+                                clicked => { root.provider-idx = 3; root.provider-changed(3); }
+                            }
+                            ActionButton {
+                                text: "USB / Локально";
+                                compact: true;
+                                primary: root.provider-idx == 4;
+                                clicked => { root.provider-idx = 4; root.provider-changed(4); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.provider-idx == 0 : ActionButton {
+                                text: "Очистить корзину (10 дн.)";
+                                compact: true;
+                                danger: true;
+                                clicked => { root.clear-terabox-recycle(); }
+                            }
+                        }
+
+                        if root.provider-idx == 0 : Text {
+                            text: "TeraBox: cookie ndus + auto jsToken + 3-этапная загрузка (лимит 4 ГБ на файл)";
+                            color: Theme.text-muted;
+                            font-size: 10px;
+                        }
                     }
                 }
-                HorizontalLayout {
-                    spacing: 8px;
-                    ActionButton {
-                        text: root.restore-to-new ? "Режим: Новая папка" : "Режим: Поверх оригинала";
-                        clicked => { root.restore-to-new = !root.restore-to-new; }
-                    }
-                    ActionButton {
-                        text: root.apply-inc-deletions ? "Удаления INC: Да" : "Удаления INC: Нет";
-                        clicked => { root.apply-inc-deletions = !root.apply-inc-deletions; }
-                    }
-                    ActionButton {
-                        text: "Восстановить";
-                        primary: true;
-                        clicked => { root.trigger-safe-restore(); }
+
+                // Поиск по index.zip + быстрые фильтры
+                FluentCard {
+                    VerticalLayout {
+                        padding: 11px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            VerticalLayout {
+                                alignment: center;
+                                SearchIcon { size: 15px; tint: Theme.text-muted; }
+                            }
+                            InputField {
+                                horizontal-stretch: 1;
+                                text <=> root.search-query;
+                                placeholder: "Поиск по имени файла внутри index.zip (например: .pdf, отчёт, IMG_)";
+                                accepted(q) => { root.search-clicked(q); }
+                            }
+                            ActionButton {
+                                text: "Найти";
+                                primary: true;
+                                compact: true;
+                                clicked => { root.search-clicked(root.search-query); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            alignment: start;
+                            ActionButton { text: ".pdf"; compact: true; clicked => { root.search-query = ".pdf"; root.search-clicked(".pdf"); } }
+                            ActionButton { text: ".docx"; compact: true; clicked => { root.search-query = ".docx"; root.search-clicked(".docx"); } }
+                            ActionButton { text: ".jpg"; compact: true; clicked => { root.search-query = ".jpg"; root.search-clicked(".jpg"); } }
+                            ActionButton { text: "Batch_"; compact: true; clicked => { root.search-query = "Batch_"; root.search-clicked("Batch_"); } }
+                        }
+                        Text {
+                            text: root.search-result;
+                            color: Theme.text-muted;
+                            font-size: 10.5px;
+                            wrap: word-wrap;
+                        }
                     }
                 }
-                Text {
-                    text: root.restore-status;
-                    color: Theme.text-muted;
-                    font-size: 11px;
-                    wrap: word-wrap;
+
+                // Навигация (хлебные крошки + создание папки + список файлов)
+                FluentCard {
+                    VerticalLayout {
+                        padding: 11px;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: space-between;
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 6px;
+                                alignment: start;
+                                ActionButton {
+                                    text: "↑ Назад";
+                                    compact: true;
+                                    clicked => { root.navigate-up(); }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 26px;
+                                    border-radius: 6px;
+                                    background: Theme.bg-input;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                    Text {
+                                        x: 9px;
+                                        width: parent.width - 18px;
+                                        height: parent.height;
+                                        text: root.current-path;
+                                        color: Theme.text-main;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: end;
+                                Rectangle {
+                                    width: 165px;
+                                    InputField {
+                                        text <=> root.mkdir-name;
+                                        placeholder: "Имя новой папки…";
+                                        accepted(n) => { root.create-folder(n); }
+                                    }
+                                }
+                                ActionButton {
+                                    text: "+ Папка";
+                                    compact: true;
+                                    clicked => { root.create-folder(root.mkdir-name); }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: root.listing-status;
+                            color: Theme.text-muted;
+                            font-size: 10px;
+                        }
+
+                        if root.rows.length > 0 : Rectangle {
+                            border-radius: 7px;
+                            background: Theme.bg-input;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            clip: true;
+
+                            VerticalLayout {
+                                for row in root.rows : Rectangle {
+                                    height: 32px;
+                                    background: row.selected
+                                        ? Theme.accent-soft
+                                        : (row-ta.has-hover ? Theme.bg-hover : transparent);
+                                    border-width: 0px;
+
+                                    row-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open-row(row.full-path, row.is-dir); }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 8px;
+                                        alignment: space-between;
+
+                                        HorizontalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 8px;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                if row.is-dir : FolderIcon { size: 15px; tint: Theme.warn; }
+                                                if !row.is-dir : FileIcon { size: 15px; tint: row.selected ? Theme.accent : Theme.text-muted; }
+                                            }
+                                            Text {
+                                                text: row.name;
+                                                color: row.selected ? Theme.accent : Theme.text-main;
+                                                font-size: 11px;
+                                                font-weight: row.is-dir || row.selected ? 600 : 400;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 12px;
+                                            alignment: end;
+                                            Text {
+                                                text: row.size-label;
+                                                color: Theme.text-muted;
+                                                font-size: 10px;
+                                                vertical-alignment: center;
+                                            }
+                                            Text {
+                                                text: row.date-label;
+                                                color: Theme.text-muted;
+                                                font-size: 10px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Безопасное восстановление
+                FluentCard {
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: "БЕЗОПАСНОЕ ВОССТАНОВЛЕНИЕ";
+                                color: Theme.text-muted;
+                                font-size: 10px;
+                                font-weight: 700;
+                            }
+                            StatusBadge {
+                                text: root.restore-to-new ? "В новую папку" : "Перезапись!";
+                                bg: root.restore-to-new ? Theme.success-soft : Theme.danger-soft;
+                                fg: root.restore-to-new ? Theme.success : Theme.danger;
+                            }
+                        }
+                        Text {
+                            text: "Выбранный пакет: " + root.selected-batch-label;
+                            color: Theme.text-main;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            ActionButton {
+                                text: root.restore-to-new ? "Режим: Новая папка" : "Режим: Поверх оригинала";
+                                compact: true;
+                                clicked => { root.restore-to-new = !root.restore-to-new; }
+                            }
+                            ActionButton {
+                                text: root.apply-inc-deletions ? "Удаления INC: Да" : "Удаления INC: Нет";
+                                compact: true;
+                                clicked => { root.apply-inc-deletions = !root.apply-inc-deletions; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            ActionButton {
+                                text: "Восстановить";
+                                primary: true;
+                                compact: true;
+                                clicked => { root.trigger-safe-restore(); }
+                            }
+                        }
+                        Text {
+                            text: root.restore-status;
+                            color: Theme.text-muted;
+                            font-size: 10.5px;
+                            wrap: word-wrap;
+                        }
+                    }
                 }
             }
         }

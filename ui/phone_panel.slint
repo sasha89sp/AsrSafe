@@ -2,7 +2,8 @@
 // Поддерживает USB-MTP (из коробки) и режим «Максимум (ADB / Wireless ADB / Root)».
 
 import { Theme } from "theme.slint";
-import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+import { PhoneIcon } from "icons.slint";
+import { ActionButton, FluentCard, InputField, StatusBadge } from "widgets.slint";
 
 export component PhoneBackupPanel inherits FluentCard {
     in property <string> status-text: "Нажмите «Обновить USB-MTP»";
@@ -25,21 +26,36 @@ export component PhoneBackupPanel inherits FluentCard {
 
     VerticalLayout {
         padding: 12px;
-        spacing: 8px;
+        spacing: 9px;
 
         HorizontalLayout {
             alignment: space-between;
-            Text {
-                text: "📱 БЭКАП ANDROID (ТОЛЬКО WINDOWS • READ-ONLY)";
-                color: Theme.text-muted;
-                font-size: 10px;
-                font-weight: 700;
-                vertical-alignment: center;
-            }
+            spacing: 8px;
+
             HorizontalLayout {
                 spacing: 6px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    PhoneIcon { size: 15px; tint: Theme.accent; }
+                }
+                Text {
+                    text: "БЭКАП ANDROID (ТОЛЬКО WINDOWS • READ-ONLY)";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
                 ActionButton {
-                    text: root.max-mode-adb ? "Режим: ADB (Максимум)" : "Режим: USB-MTP";
+                    text: root.max-mode-adb ? "ADB (Максимум)" : "USB-MTP";
+                    compact: true;
+                    soft: root.max-mode-adb;
                     clicked => { root.max-mode-adb = !root.max-mode-adb; }
                 }
                 StatusBadge {
@@ -61,17 +77,36 @@ export component PhoneBackupPanel inherits FluentCard {
 
         HorizontalLayout {
             spacing: 6px;
+            alignment: start;
             ActionButton {
-                text: root.cat-photos ? "Фото/Видео: ✓" : "Фото/Видео: —";
+                text: "Фото / Видео";
+                compact: true;
+                soft: root.cat-photos;
                 clicked => { root.cat-photos = !root.cat-photos; }
             }
             ActionButton {
-                text: root.cat-docs ? "Документы: ✓" : "Документы: —";
+                text: "Документы";
+                compact: true;
+                soft: root.cat-docs;
                 clicked => { root.cat-docs = !root.cat-docs; }
             }
             ActionButton {
-                text: root.cat-messengers ? "Мессенджеры: ✓" : "Мессенджеры: —";
+                text: "Мессенджеры";
+                compact: true;
+                soft: root.cat-messengers;
                 clicked => { root.cat-messengers = !root.cat-messengers; }
+            }
+            if root.max-mode-adb : ActionButton {
+                text: "APK / OBB";
+                compact: true;
+                soft: root.cat-apks;
+                clicked => { root.cat-apks = !root.cat-apks; }
+            }
+            if root.max-mode-adb : ActionButton {
+                text: "Root /data/data";
+                compact: true;
+                danger: root.allow-root;
+                clicked => { root.allow-root = !root.allow-root; }
             }
         }
 
@@ -79,34 +114,10 @@ export component PhoneBackupPanel inherits FluentCard {
             spacing: 6px;
             HorizontalLayout {
                 spacing: 6px;
-                ActionButton {
-                    text: root.cat-apks ? "APK/OBB: ✓" : "APK/OBB: —";
-                    clicked => { root.cat-apks = !root.cat-apks; }
-                }
-                ActionButton {
-                    text: root.allow-root ? "Root /data/data: ✓" : "Root /data/data: —";
-                    danger: root.allow-root;
-                    clicked => { root.allow-root = !root.allow-root; }
-                }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                Rectangle {
+                InputField {
                     horizontal-stretch: 1;
-                    height: 30px;
-                    border-radius: 6px;
-                    background: Theme.bg-input;
-                    border-width: 1px;
-                    border-color: Theme.border;
-                    TextInput {
-                        x: 8px;
-                        width: parent.width - 16px;
-                        height: parent.height;
-                        text <=> root.wireless-addr;
-                        color: Theme.text-main;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                    }
+                    text <=> root.wireless-addr;
+                    placeholder: "192.168.1.42:5555 (Wireless ADB IP:ПОРТ)";
                 }
                 ActionButton {
                     text: "Подкл. Wi-Fi ADB";
@@ -114,7 +125,7 @@ export component PhoneBackupPanel inherits FluentCard {
                 }
             }
             Text {
-                text: "Wireless ADB (IP:ПОРТ). На Android 12–15+ системный adb backup ограничен; /data/data доступен только при реальном Root (su / adb root).";
+                text: "На Android 12–15+ системный adb backup ограничен; /data/data доступен только при реальном Root (su / adb root).";
                 color: Theme.text-muted;
                 font-size: 10px;
                 wrap: word-wrap;
@@ -130,6 +141,7 @@ export component PhoneBackupPanel inherits FluentCard {
 
         HorizontalLayout {
             spacing: 6px;
+            alignment: start;
             ActionButton {
                 text: root.max-mode-adb ? "Обновить ADB" : "Обновить USB-MTP";
                 clicked => { root.scan-clicked(); }
@@ -145,10 +157,7 @@ export component PhoneBackupPanel inherits FluentCard {
             }
         }
 
-        Rectangle {
-            height: 1px;
-            background: Theme.border;
-        }
+        Rectangle { height: 1px; background: Theme.border; }
 
         HorizontalLayout {
             spacing: 8px;
@@ -163,6 +172,7 @@ export component PhoneBackupPanel inherits FluentCard {
             }
             ActionButton {
                 text: "Принять по Wi-Fi LAN (PIN)";
+                compact: true;
                 clicked => { root.start-lan-receiver-clicked(); }
             }
         }

@@ -3,14 +3,27 @@
 
 import { Theme } from "theme.slint";
 import { Strings } from "strings.slint";
-import { LockBlockLogo } from "icons.slint";
-import { ActionButton, StatusBadge } from "widgets.slint";
+import {
+    CloudIcon,
+    FolderIcon,
+    LockBlockLogo,
+    PulseIcon,
+    SettingsIcon,
+    UploadIcon,
+} from "icons.slint";
+import { ActionButton, StatusBadge, StatusDot } from "widgets.slint";
 
 export component StatusBarStrip inherits Rectangle {
     in property <string> toast-text: "";
+    in property <bool> has-errors: false;
+    in property <bool> is-windows: true;
+    in property <int> revision-counter: 1;
+    in property <int> post-action-idx: 0;
     in property <string> cpu-text: "0.0%";
+    in property <int> cpu-level: 0;
     in property <string> ram-text: "0.0 МБ";
     in property <string> handles-text: "0";
+    callback cycle-post-action();
 
     height: 28px;
     background: Theme.bg-surface;
@@ -20,26 +33,71 @@ export component StatusBarStrip inherits Rectangle {
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
+        spacing: 10px;
         alignment: space-between;
 
-        Text {
-            text: root.toast-text != "" ? root.toast-text : "AsrSafe • SQLite WAL • .asrbox.lock";
-            color: root.toast-text != "" ? Theme.accent : Theme.text-muted;
-            font-size: 11px;
-            vertical-alignment: center;
-            overflow: elide;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 7px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                StatusDot {
+                    dot-color: root.has-errors ? Theme.danger : Theme.success;
+                }
+            }
+            Text {
+                text: root.toast-text != ""
+                    ? root.toast-text
+                    : ("AsrSafe • rev #" + root.revision-counter + " • .asrbox.lock");
+                color: root.toast-text != "" ? Theme.accent : Theme.text-muted;
+                font-size: 10.5px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
-        Text {
-            text: "CPU " + root.cpu-text + " • " + root.ram-text + " • H:" + root.handles-text;
-            color: Theme.text-muted;
-            font-size: 11px;
-            vertical-alignment: center;
+
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+
+            if root.is-windows : Rectangle {
+                height: 20px;
+                border-radius: 5px;
+                background: root.post-action-idx != 0 ? Theme.warn-soft : Theme.bg-hover;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cycle-post-action(); }
+                }
+                HorizontalLayout {
+                    padding-left: 7px;
+                    padding-right: 7px;
+                    alignment: center;
+                    Text {
+                        text: root.post-action-idx == 0 ? "После: Ничего"
+                            : (root.post-action-idx == 1 ? "После: Сон"
+                            : (root.post-action-idx == 2 ? "После: Гиберн." : "После: Выкл."));
+                        color: root.post-action-idx != 0 ? Theme.warn : Theme.text-muted;
+                        font-size: 9.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Text {
+                text: "CPU " + root.cpu-text + " • " + root.ram-text + " • H:" + root.handles-text;
+                color: root.cpu-level == 2 ? Theme.danger
+                    : (root.cpu-level == 1 ? Theme.warn : Theme.text-muted);
+                font-size: 10.5px;
+                vertical-alignment: center;
+            }
         }
     }
 }
 
 component BottomNavBtn inherits Rectangle {
-    in property <string> mark;
+    in property <int> icon-idx: 0;
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
@@ -49,19 +107,21 @@ component BottomNavBtn inherits Rectangle {
     border-radius: 6px;
 
     TouchArea {
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 
     VerticalLayout {
         padding: 4px;
-        spacing: 1px;
+        spacing: 2px;
         alignment: center;
-        Text {
-            text: root.mark;
-            color: root.active ? Theme.accent : Theme.text-muted;
-            font-size: 13px;
-            font-weight: 700;
-            horizontal-alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            if root.icon-idx == 0 : CloudIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 1 : UploadIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 2 : FolderIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 3 : PulseIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 4 : SettingsIcon { size: 15px; tint: root.active ? Theme.accent : Theme.text-muted; }
         }
         Text {
             text: root.label;
@@ -85,16 +145,16 @@ export component MobileBottomNav inherits Rectangle {
         padding: 4px;
         spacing: 4px;
 
-        BottomNavBtn { mark: "☁"; label: "Задачи"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
-        BottomNavBtn { mark: "↑"; label: "Очередь"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
-        BottomNavBtn { mark: "□"; label: "Облако"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
-        BottomNavBtn { mark: "●"; label: "Диагн."; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
-        BottomNavBtn { mark: "⚙"; label: "ОС"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
+        BottomNavBtn { icon-idx: 0; label: "Задачи"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
+        BottomNavBtn { icon-idx: 1; label: "Очередь"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
+        BottomNavBtn { icon-idx: 2; label: "Облако"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
+        BottomNavBtn { icon-idx: 3; label: "Диагн."; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
+        BottomNavBtn { icon-idx: 4; label: "ОС"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
     }
 }
 
 component DrawerRow inherits Rectangle {
-    in property <string> mark;
+    in property <int> icon-idx: 0;
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
@@ -104,6 +164,7 @@ component DrawerRow inherits Rectangle {
     background: root.active ? Theme.accent-soft : (ta.has-hover ? Theme.bg-hover : transparent);
 
     ta := TouchArea {
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 
@@ -113,12 +174,13 @@ component DrawerRow inherits Rectangle {
         spacing: 10px;
         alignment: start;
 
-        Text {
-            text: root.mark;
-            color: root.active ? Theme.accent : Theme.text-muted;
-            font-size: 13px;
-            font-weight: 700;
-            vertical-alignment: center;
+        VerticalLayout {
+            alignment: center;
+            if root.icon-idx == 0 : CloudIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 1 : UploadIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 2 : FolderIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 3 : PulseIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
+            if root.icon-idx == 4 : SettingsIcon { size: 16px; tint: root.active ? Theme.accent : Theme.text-muted; }
         }
         Text {
             text: root.label;
@@ -134,13 +196,12 @@ component DrawerRow inherits Rectangle {
 export component MobileDrawerOverlay inherits Rectangle {
     in-out property <bool> open: false;
     in-out property <int> active-tab: 0;
-    in property <string> data-dir: "";
+    in property <string> data-dir-short: ".\\UserData\\";
     in property <bool> has-errors: false;
 
     visible: root.open;
     background: #00000077;
 
-    // Закрытие по нажатию на затемнённый фон
     TouchArea {
         clicked => { root.open = false; }
     }
@@ -154,7 +215,6 @@ export component MobileDrawerOverlay inherits Rectangle {
         border-width: 1px;
         border-color: Theme.border-strong;
 
-        // Перехват кликов внутри панели
         TouchArea {}
 
         VerticalLayout {
@@ -175,16 +235,17 @@ export component MobileDrawerOverlay inherits Rectangle {
                     }
                 }
                 ActionButton {
-                    text: "✕";
+                    text: "Закрыть";
+                    compact: true;
                     clicked => { root.open = false; }
                 }
             }
 
-            DrawerRow { mark: "☁"; label: Strings.tab-sync; active: root.active-tab == 0; clicked => { root.active-tab = 0; root.open = false; } }
-            DrawerRow { mark: "↑"; label: Strings.tab-queue; active: root.active-tab == 1; clicked => { root.active-tab = 1; root.open = false; } }
-            DrawerRow { mark: "□"; label: Strings.tab-explorer; active: root.active-tab == 2; clicked => { root.active-tab = 2; root.open = false; } }
-            DrawerRow { mark: "●"; label: Strings.tab-diag; active: root.active-tab == 3; clicked => { root.active-tab = 3; root.open = false; } }
-            DrawerRow { mark: "⚙"; label: Strings.tab-platform; active: root.active-tab == 4; clicked => { root.active-tab = 4; root.open = false; } }
+            DrawerRow { icon-idx: 0; label: Strings.tab-sync; active: root.active-tab == 0; clicked => { root.active-tab = 0; root.open = false; } }
+            DrawerRow { icon-idx: 1; label: Strings.tab-queue; active: root.active-tab == 1; clicked => { root.active-tab = 1; root.open = false; } }
+            DrawerRow { icon-idx: 2; label: Strings.tab-explorer; active: root.active-tab == 2; clicked => { root.active-tab = 2; root.open = false; } }
+            DrawerRow { icon-idx: 3; label: Strings.tab-diag; active: root.active-tab == 3; clicked => { root.active-tab = 3; root.open = false; } }
+            DrawerRow { icon-idx: 4; label: Strings.tab-platform; active: root.active-tab == 4; clicked => { root.active-tab = 4; root.open = false; } }
 
             Rectangle { vertical-stretch: 1; }
 
@@ -194,7 +255,7 @@ export component MobileDrawerOverlay inherits Rectangle {
                 fg: root.has-errors ? Theme.danger : Theme.success;
             }
             Text {
-                text: root.data-dir;
+                text: root.data-dir-short;
                 color: Theme.text-muted;
                 font-size: 10px;
                 overflow: elide;
@@ -272,15 +333,8 @@ export component StartupErrorDialog inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                ActionButton {
-                    text: "Сохранить лог";
-                    clicked => { root.copy-log(); }
-                }
-                ActionButton {
-                    text: "Закрыть";
-                    primary: true;
-                    clicked => { root.close-dialog(); }
-                }
+                ActionButton { text: "Сохранить лог"; clicked => { root.copy-log(); } }
+                ActionButton { text: "Закрыть"; primary: true; clicked => { root.close-dialog(); } }
             }
         }
     }

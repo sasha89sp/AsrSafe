@@ -321,3 +321,51 @@ pub fn open_android_phone_source(
         "Локальный источник Android доступен только на Android".to_string(),
     ))
 }
+
+fn run_winforms_dialog(script: &str) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if path.is_empty() {
+        None
+    } else {
+        Some(path)
+    }
+}
+
+/// Открывает системный диалог выбора папки Windows (без консольного окна и новых крейтов).
+pub fn pick_folder_dialog(title: &str) -> Option<String> {
+    let safe_title = title.replace('\'', "''");
+    let script = format!(
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+         Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $d.Description = '{safe_title}'; \
+         $d.ShowNewFolderButton = $true; \
+         if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.SelectedPath }}"
+    );
+    run_winforms_dialog(&script)
+}
+
+/// Открывает системный диалог выбора файла Windows (например, AmneziaWG `.conf`).
+pub fn pick_file_dialog(title: &str, filter: &str) -> Option<String> {
+    let safe_title = title.replace('\'', "''");
+    let safe_filter = filter.replace('\'', "''");
+    let script = format!(
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+         Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title = '{safe_title}'; \
+         $d.Filter = '{safe_filter}'; \
+         if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.FileName }}"
+    );
+    run_winforms_dialog(&script)
+}

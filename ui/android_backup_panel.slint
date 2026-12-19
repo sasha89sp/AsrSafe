@@ -1,7 +1,8 @@
 // Компактная Android-only панель «Бэкап этого телефона (Read-Only • Wi-Fi LAN)».
 
 import { Theme } from "theme.slint";
-import { ActionButton, FluentCard, StatusBadge } from "widgets.slint";
+import { PhoneIcon } from "icons.slint";
+import { ActionButton, FluentCard, InputField, StatusBadge } from "widgets.slint";
 
 export component AndroidBackupPanel inherits FluentCard {
     in property <string> status-text: "Нажмите «Обновить снимок» для чтения состояния батареи, Wi-Fi и прав.";
@@ -15,16 +16,25 @@ export component AndroidBackupPanel inherits FluentCard {
 
     VerticalLayout {
         padding: 12px;
-        spacing: 8px;
+        spacing: 9px;
 
         HorizontalLayout {
             alignment: space-between;
-            Text {
-                text: "📱 БЭКАП ЭТОГО ТЕЛЕФОНА (READ-ONLY)";
-                color: Theme.text-muted;
-                font-size: 10px;
-                font-weight: 700;
-                vertical-alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    PhoneIcon { size: 15px; tint: Theme.accent; }
+                }
+                Text {
+                    text: "БЭКАП ЭТОГО ТЕЛЕФОНА (READ-ONLY)";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    vertical-alignment: center;
+                }
             }
             StatusBadge {
                 text: "Kotlin + Rust";
@@ -48,39 +58,15 @@ export component AndroidBackupPanel inherits FluentCard {
 
         HorizontalLayout {
             spacing: 6px;
-            Rectangle {
+            InputField {
                 horizontal-stretch: 2;
-                height: 30px;
-                border-radius: 6px;
-                background: Theme.bg-input;
-                border-width: 1px;
-                border-color: Theme.border;
-                TextInput {
-                    x: 8px;
-                    width: parent.width - 16px;
-                    height: parent.height;
-                    text <=> root.target-addr;
-                    color: Theme.text-main;
-                    font-size: 11px;
-                    vertical-alignment: center;
-                }
+                text <=> root.target-addr;
+                placeholder: "192.168.1.100:49152";
             }
-            Rectangle {
+            InputField {
                 horizontal-stretch: 1;
-                height: 30px;
-                border-radius: 6px;
-                background: Theme.bg-input;
-                border-width: 1px;
-                border-color: Theme.border;
-                TextInput {
-                    x: 8px;
-                    width: parent.width - 16px;
-                    height: parent.height;
-                    text <=> root.pin-input;
-                    color: Theme.text-main;
-                    font-size: 11px;
-                    vertical-alignment: center;
-                }
+                text <=> root.pin-input;
+                placeholder: "PIN (6 цифр)";
             }
         }
 
@@ -93,8 +79,11 @@ export component AndroidBackupPanel inherits FluentCard {
 
         HorizontalLayout {
             spacing: 6px;
+            alignment: start;
             ActionButton {
-                text: root.include-obb ? "OBB: ✓" : "OBB: —";
+                text: "OBB";
+                compact: true;
+                soft: root.include-obb;
                 clicked => { root.include-obb = !root.include-obb; }
             }
             ActionButton {

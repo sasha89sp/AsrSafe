@@ -1,0 +1,369 @@
+// Модальные окна добавления/редактирования облака и задачи резервного копирования.
+
+import { Theme } from "theme.slint";
+import { CloseIcon } from "icons.slint";
+import { ActionButton, InputField, ToggleRow } from "widgets.slint";
+
+export component CloudEditModal inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <bool> is-new: true;
+    in-out property <string> name-input: "";
+    in-out property <int> kind-idx: 0; // 0=WebDAV, 1=TeraBox, 2=GDrive, 3=Dropbox, 4=USB
+    in-out property <string> url-input: "";
+    in-out property <string> user-input: "";
+    in-out property <string> secret-input: "";
+    in-out property <int> route-idx: 0; // 0=Прямое, 1=HTTP, 2=SOCKS5h, 3=AWG
+
+    callback cycle-kind();
+    callback cycle-route();
+    callback save-clicked();
+    callback delete-clicked();
+    callback close-clicked();
+
+    visible: root.open;
+    background: #00000099;
+
+    TouchArea {
+        clicked => { root.close-clicked(); }
+    }
+
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: Math.min(root.width - 28px, 500px);
+        height: Math.min(root.height - 28px, modal-body.preferred-height + 4px);
+        border-radius: 12px;
+        background: Theme.bg-card;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        clip: true;
+
+        TouchArea {}
+
+        modal-body := VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: root.is-new ? "Новое хранилище" : "Настройка хранилища";
+                    color: Theme.text-main;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: close-ta.has-hover ? Theme.bg-hover : transparent;
+                    close-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-clicked(); }
+                    }
+                    CloseIcon {
+                        x: 6px;
+                        y: 6px;
+                        size: 16px;
+                        tint: Theme.text-muted;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Название"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    InputField {
+                        text <=> root.name-input;
+                        placeholder: "Например: Мой TeraBox 1 ТБ";
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 4px;
+                    Text { text: "Тип"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    ActionButton {
+                        text: root.kind-idx == 0 ? "WebDAV"
+                            : (root.kind-idx == 1 ? "TeraBox"
+                            : (root.kind-idx == 2 ? "Google Drive"
+                            : (root.kind-idx == 3 ? "Dropbox" : "Local USB")));
+                        soft: true;
+                        clicked => { root.cycle-kind(); }
+                    }
+                }
+            }
+
+            if root.kind-idx == 0 || root.kind-idx == 1 || root.kind-idx == 4 : VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: root.kind-idx == 4 ? "Путь к папке / якорь USB"
+                        : (root.kind-idx == 1 ? "Зеркало TeraBox (по умолчанию 1024terabox.com)" : "URL WebDAV-сервера");
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 600;
+                }
+                InputField {
+                    text <=> root.url-input;
+                    placeholder: root.kind-idx == 4 ? "E:\\AsrSafe_Backups"
+                        : (root.kind-idx == 1 ? "https://www.1024terabox.com" : "https://dav.example.com/backups/");
+                }
+            }
+
+            if root.kind-idx == 0 : VerticalLayout {
+                spacing: 4px;
+                Text { text: "Логин WebDAV (необязательно для анонимного сервера)"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                InputField {
+                    text <=> root.user-input;
+                    placeholder: "user@example.com";
+                }
+            }
+
+            if root.kind-idx != 4 : VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: root.kind-idx == 1 ? "Cookie ndus (шифруется в vault.enc)"
+                        : (root.kind-idx == 0 ? "Пароль приложения WebDAV (vault.enc)" : "OAuth-токен (vault.enc)");
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 600;
+                }
+                InputField {
+                    is-password: true;
+                    text <=> root.secret-input;
+                    placeholder: root.is-new ? "Вставьте секрет…" : "Оставьте пустым, чтобы не менять";
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: space-between;
+                VerticalLayout {
+                    spacing: 2px;
+                    Text { text: "Сетевой маршрут"; color: Theme.text-main; font-size: 11px; font-weight: 600; }
+                    Text { text: "Прямое соединение, системный прокси или AmneziaWG"; color: Theme.text-muted; font-size: 10px; }
+                }
+                ActionButton {
+                    text: root.route-idx == 0 ? "Прямое"
+                        : (root.route-idx == 1 ? "HTTP прокси"
+                        : (root.route-idx == 2 ? "SOCKS5h" : "AmneziaWG"));
+                    compact: true;
+                    clicked => { root.cycle-route(); }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.border; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                if !root.is-new : ActionButton {
+                    text: "Удалить";
+                    danger: true;
+                    clicked => { root.delete-clicked(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                ActionButton {
+                    text: "Отмена";
+                    clicked => { root.close-clicked(); }
+                }
+                ActionButton {
+                    text: "Сохранить";
+                    primary: true;
+                    clicked => { root.save-clicked(); }
+                }
+            }
+        }
+    }
+}
+
+export component TaskEditModal inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <bool> is-new: true;
+    in-out property <string> name-input: "";
+    in-out property <string> source-input: "";
+    in property <string> target-cloud-label: "Не выбрано";
+    in-out property <int> pack-idx: 2; // 0=Direct, 1=AES Single, 2=Split 3800 МБ
+    in-out property <int> strategy-idx: 0; // 0=INC, 1=Full
+    in-out property <string> split-mb-input: "3800";
+    in-out property <string> rotation-pct-input: "50";
+    in-out property <string> limit-mb-input: "0";
+    in-out property <bool> usb-fallback: true;
+
+    callback browse-source();
+    callback cycle-target-cloud();
+    callback cycle-pack();
+    callback cycle-strategy();
+    callback save-clicked();
+    callback delete-clicked();
+    callback close-clicked();
+
+    visible: root.open;
+    background: #00000099;
+
+    TouchArea {
+        clicked => { root.close-clicked(); }
+    }
+
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: Math.min(root.width - 28px, 540px);
+        height: Math.min(root.height - 28px, task-body.preferred-height + 4px);
+        border-radius: 12px;
+        background: Theme.bg-card;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        clip: true;
+
+        TouchArea {}
+
+        task-body := VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: root.is-new ? "Новая задача бэкапа" : "Настройка задачи";
+                    color: Theme.text-main;
+                    font-size: 15px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: tclose-ta.has-hover ? Theme.bg-hover : transparent;
+                    tclose-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-clicked(); }
+                    }
+                    CloseIcon {
+                        x: 6px;
+                        y: 6px;
+                        size: 16px;
+                        tint: Theme.text-muted;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: "Название задачи"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                InputField {
+                    text <=> root.name-input;
+                    placeholder: "Например: Документы и проекты";
+                }
+            }
+
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: "Папка источника (кодируется в переносимый якорь)"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    InputField {
+                        horizontal-stretch: 1;
+                        text <=> root.source-input;
+                        placeholder: "C:\\Users\\User\\Documents";
+                    }
+                    ActionButton {
+                        text: "Обзор…";
+                        soft: true;
+                        clicked => { root.browse-source(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Целевое хранилище"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    ActionButton {
+                        text: root.target-cloud-label;
+                        compact: true;
+                        clicked => { root.cycle-target-cloud(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 4px;
+                    Text { text: "Стратегия"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    ActionButton {
+                        text: root.strategy-idx == 0 ? "INC (дельты)" : "Full (полная)";
+                        compact: true;
+                        soft: true;
+                        clicked => { root.cycle-strategy(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 4px;
+                    Text { text: "Упаковка"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    ActionButton {
+                        text: root.pack-idx == 0 ? "Direct"
+                            : (root.pack-idx == 1 ? "AES Single" : "Split ZIP64");
+                        compact: true;
+                        clicked => { root.cycle-pack(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Пакет, МБ"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    InputField { text <=> root.split-mb-input; placeholder: "3800"; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Защита ротации, %"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    InputField { text <=> root.rotation-pct-input; placeholder: "50"; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Лимит МБ/с (0 = макс.)"; color: Theme.text-muted; font-size: 10px; font-weight: 600; }
+                    InputField { text <=> root.limit-mb-input; placeholder: "0"; }
+                }
+            }
+
+            ToggleRow {
+                title: "Автооткат на USB при сбое облака";
+                subtitle: "Если сеть или облако недоступны, пакеты безопасно сохранятся на флешку";
+                checked <=> root.usb-fallback;
+            }
+
+            Rectangle { height: 1px; background: Theme.border; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                if !root.is-new : ActionButton {
+                    text: "Удалить";
+                    danger: true;
+                    clicked => { root.delete-clicked(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                ActionButton {
+                    text: "Отмена";
+                    clicked => { root.close-clicked(); }
+                }
+                ActionButton {
+                    text: "Сохранить";
+                    primary: true;
+                    clicked => { root.save-clicked(); }
+                }
+            }
+        }
+    }
+}

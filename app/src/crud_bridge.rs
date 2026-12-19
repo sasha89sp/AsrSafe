@@ -1,24 +1,28 @@
-//! Связка CRUD для хранилища секретов (`vault.enc`), облачных аккаунтов,
-//! задач резервного копирования и версионных настроек (`revision_counter: u64`).
+//! Связка CRUD для `vault.enc`, карточек облачных аккаунтов и модальных окон.
+//! Колбэки модалки задач вынесены в `task_crud.rs`.
 
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
 use uuid::Uuid;
 
 use asrsafe_core::{
-    BackupStrategy, BackupTask, CloudAccount, CloudProviderKind, NetworkRoute, PackMode,
-    PortablePath, UsbFallbackRule,
+    BackupStrategy, CloudAccount, CloudProviderKind, NetworkRoute, PackMode, ProxyProtocol,
+    UsbFallbackRule,
 };
 use asrsafe_infra::SecretsVault;
 
 use crate::workers::AppContext;
-use crate::MainWindow;
+use crate::{CloudCardData, MainWindow, TaskCardData};
 
 #[derive(Default)]
 pub struct CrudSelectionState {
     pub active_cloud_id: Option<Uuid>,
     pub active_task_id: Option<Uuid>,
+    pub task_target_cloud_id: Option<Uuid>,
+    pub editing_new_cloud: bool,
+    pub editing_new_task: bool,
 }
 
 fn cloud_kind_from_idx(idx: i32) -> CloudProviderKind {
@@ -41,7 +45,67 @@ fn cloud_kind_to_idx(kind: CloudProviderKind) -> i32 {
     }
 }
 
-fn pack_mode_from_idx(idx: i32) -> PackMode {
+pub(crate) fn cloud_kind_label(kind: CloudProviderKind) -> &'static str {
+    match kind {
+        CloudProviderKind::WebDav => "WebDAV",
+        CloudProviderKind::TeraBox => "TeraBox",
+        CloudProviderKind::GoogleDrive => "GDrive",
+        CloudProviderKind::Dropbox => "Dropbox",
+        CloudProviderKind::LocalUsb => "USB",
+    }
+}
+
+fn route_to_idx(route: &NetworkRoute) -> i32 {
+    match route {
+        NetworkRoute::Direct => 0,
+        NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Http,
+            ..
+        } => 1,
+        NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Socks5,
+            ..
+        } => 2,
+        NetworkRoute::AmneziaWg { .. } => 3,
+    }
+}
+
+fn route_label(route: &NetworkRoute) -> &'static str {
+    match route {
+        NetworkRoute::Direct => "Прямое",
+        NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Http,
+            ..
+        } => "HTTP",
+        NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Socks5,
+            ..
+        } => "SOCKS5h",
+        NetworkRoute::AmneziaWg { .. } => "AWG",
+    }
+}
+
+fn route_from_idx(idx: i32) -> NetworkRoute {
+    match idx {
+        1 => NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Http,
+            host: "127.0.0.1".to_string(),
+            port: 8080,
+        },
+        2 => NetworkRoute::Proxy {
+            protocol: ProxyProtocol::Socks5,
+            host: "127.0.0.1".to_string(),
+            port: 1080,
+        },
+        3 => NetworkRoute::AmneziaWg {
+            config_id: Uuid::nil(),
+            label: "AWG".to_string(),
+        },
+        _ => NetworkRoute::Direct,
+    }
+}
+
+pub(crate) fn pack_mode_from_idx(idx: i32) -> PackMode {
     match idx {
         0 => PackMode::Direct,
         1 => PackMode::EncryptSingle,
@@ -49,7 +113,7 @@ fn pack_mode_from_idx(idx: i32) -> PackMode {
     }
 }
 
-fn pack_mode_to_idx(mode: PackMode) -> i32 {
+pub(crate) fn pack_mode_to_idx(mode: PackMode) -> i32 {
     match mode {
         PackMode::Direct => 0,
         PackMode::EncryptSingle => 1,
@@ -57,7 +121,28 @@ fn pack_mode_to_idx(mode: PackMode) -> i32 {
     }
 }
 
+fn pack_label(mode: PackMode, split_mb: u32) -> String {
+    match mode {
+        PackMode::Direct => "Direct".to_string(),
+        PackMode::EncryptSingle => "AES Single".to_string(),
+        PackMode::EncryptAndSplit => format!("Split {split_mb}МБ"),
+    }
+}
+
 pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut CrudSelectionState) {
+    let vault_exists = ctx.paths.vault_path.is_file();
+    ui.set_vault_exists(vault_exists);
+    if !ui.get_vault_unlocked() {
+        ui.set_vault_status_text(
+            if vault_exists {
+                "Закрыто"
+            } else {
+                "Не создан"
+            }
+            .into(),
+        );
+    }
+
     let Ok(store) = ctx.store.lock() else {
         return;
     };
@@ -65,38 +150,64 @@ pub fn refresh_crud_views(ui: &MainWindow, ctx: &Arc<AppContext>, sel: &mut Crud
     let tasks = store.list_tasks().unwrap_or_default();
 
     ui.set_clouds_summary(format!("{}", clouds.len()).into());
-    if let Some(active) = clouds
+    let cloud_cards: Vec<CloudCardData> = clouds
         .iter()
-        .find(|c| Some(c.id) == sel.active_cloud_id)
-        .or_else(|| clouds.first())
-    {
-        sel.active_cloud_id = Some(active.id);
-        ui.set_active_cloud_label(format!("{} ({:?})", active.name, active.kind).into());
-        ui.set_cloud_name_input(active.name.clone().into());
-        ui.set_cloud_kind_idx(cloud_kind_to_idx(active.kind));
-        ui.set_cloud_url_input(active.endpoint_url.clone().into());
-    } else {
-        sel.active_cloud_id = None;
-        ui.set_active_cloud_label("Не выбрано".into());
-    }
+        .map(|c| CloudCardData {
+            id: c.id.to_string().into(),
+            name: c.name.clone().into(),
+            kind_label: cloud_kind_label(c.kind).into(),
+            endpoint: if c.endpoint_url.trim().is_empty() {
+                "По умолчанию".into()
+            } else {
+                c.endpoint_url.clone().into()
+            },
+            route_label: route_label(&c.route).into(),
+            status_text: if c.enabled {
+                "Готово".into()
+            } else {
+                "Пауза".into()
+            },
+            healthy: c.enabled,
+            selected: Some(c.id) == sel.active_cloud_id,
+        })
+        .collect();
+    ui.set_cloud_cards(ModelRc::from(Rc::new(VecModel::from(cloud_cards))));
 
     ui.set_tasks_summary(format!("{}", tasks.len()).into());
-    if let Some(active) = tasks
+    let task_cards: Vec<TaskCardData> = tasks
         .iter()
-        .find(|t| Some(t.id) == sel.active_task_id)
-        .or_else(|| tasks.first())
-    {
-        sel.active_task_id = Some(active.id);
-        ui.set_active_task_label(
-            format!("{} • {}", active.name, active.source.fallback_display).into(),
-        );
-        ui.set_task_name_input(active.name.clone().into());
-        ui.set_task_source_input(active.source.fallback_display.clone().into());
-        ui.set_task_pack_idx(pack_mode_to_idx(active.pack_mode));
-    } else {
-        sel.active_task_id = None;
-        ui.set_active_task_label("Не выбрана".into());
-    }
+        .map(|t| {
+            let target_name = clouds
+                .iter()
+                .find(|c| c.id == t.target_cloud_id)
+                .map(|c| c.name.as_str())
+                .unwrap_or("Локально / USB");
+            let limit = t
+                .upload_limit_mb_s
+                .map(|v| format!("{v} МБ/с"))
+                .unwrap_or_else(|| "макс.".to_string());
+            TaskCardData {
+                id: t.id.to_string().into(),
+                name: t.name.clone().into(),
+                source_summary: t.source.fallback_display.clone().into(),
+                target_label: target_name.into(),
+                strategy_label: match t.strategy {
+                    BackupStrategy::Incremental => "INC".into(),
+                    BackupStrategy::FullSnapshot => "Full".into(),
+                },
+                pack_label: pack_label(t.pack_mode, t.split_size_mb).into(),
+                meta_text: format!("Ротация {}% • Лимит {limit}", t.rotation_guard_pct).into(),
+                last_status: if t.enabled {
+                    "Готова".into()
+                } else {
+                    "Откл.".into()
+                },
+                usb_fallback: t.usb_fallback == UsbFallbackRule::WaitForUsb,
+                selected: Some(t.id) == sel.active_task_id,
+            }
+        })
+        .collect();
+    ui.set_task_cards(ModelRc::from(Rc::new(VecModel::from(task_cards))));
 }
 
 pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelectionState>>) {
@@ -104,15 +215,13 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
         refresh_crud_views(ui, &ctx, &mut guard);
     }
 
-    // Открыть или создать vault.enc под мастер-паролем
+    // Разблокировка или создание vault.enc
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         ui.on_unlock_vault(move |pwd_shared| {
             let pwd = pwd_shared.to_string();
-            let Some(win) = weak.upgrade() else {
-                return;
-            };
+            let Some(win) = weak.upgrade() else { return };
             if pwd.trim().is_empty() {
                 win.set_toast_text("Введите непустой мастер-пароль для vault.enc".into());
                 return;
@@ -136,6 +245,7 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
                     if let Ok(mut pg) = c.master_password.lock() {
                         *pg = Some(pwd);
                     }
+                    win.set_vault_exists(true);
                     win.set_vault_unlocked(true);
                     win.set_vault_status_text("Открыто".into());
                     win.set_master_password_input("".into());
@@ -150,6 +260,70 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
         });
     }
 
+    bind_cloud_modal_callbacks(ui, Arc::clone(&ctx), Arc::clone(&sel));
+    crate::task_crud::bind_task_modal_callbacks(ui, ctx, sel);
+}
+
+fn bind_cloud_modal_callbacks(
+    ui: &MainWindow,
+    ctx: Arc<AppContext>,
+    sel: Arc<Mutex<CrudSelectionState>>,
+) {
+    {
+        let weak = ui.as_weak();
+        let s = Arc::clone(&sel);
+        ui.on_open_new_cloud(move || {
+            let Some(win) = weak.upgrade() else { return };
+            if let Ok(mut g) = s.lock() {
+                g.editing_new_cloud = true;
+                g.active_cloud_id = None;
+            }
+            win.set_cloud_modal_is_new(true);
+            win.set_cloud_name_input("".into());
+            win.set_cloud_kind_idx(1);
+            win.set_cloud_url_input("".into());
+            win.set_cloud_user_input("".into());
+            win.set_cloud_secret_input("".into());
+            win.set_cloud_route_idx(0);
+            win.set_cloud_modal_open(true);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let c = Arc::clone(&ctx);
+        let s = Arc::clone(&sel);
+        ui.on_edit_cloud(move |id_str| {
+            let Some(win) = weak.upgrade() else { return };
+            let Ok(id) = Uuid::parse_str(id_str.as_str()) else {
+                return;
+            };
+            let found = c
+                .store
+                .lock()
+                .ok()
+                .and_then(|st| st.list_clouds().ok())
+                .and_then(|list| list.into_iter().find(|x| x.id == id));
+            let Some(acc) = found else { return };
+            let user = c
+                .vault
+                .lock()
+                .ok()
+                .and_then(|v| v.get(&format!("cloud.{id}.user")).map(String::from))
+                .unwrap_or_default();
+            if let Ok(mut g) = s.lock() {
+                g.editing_new_cloud = false;
+                g.active_cloud_id = Some(id);
+            }
+            win.set_cloud_modal_is_new(false);
+            win.set_cloud_name_input(acc.name.into());
+            win.set_cloud_kind_idx(cloud_kind_to_idx(acc.kind));
+            win.set_cloud_url_input(acc.endpoint_url.into());
+            win.set_cloud_user_input(user.into());
+            win.set_cloud_secret_input("".into());
+            win.set_cloud_route_idx(route_to_idx(&acc.route));
+            win.set_cloud_modal_open(true);
+        });
+    }
     {
         let weak = ui.as_weak();
         ui.on_cycle_cloud_kind(move || {
@@ -158,28 +332,40 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
             }
         });
     }
-
-    // Сохранить облачный аккаунт (SQLite) + секрет (vault.enc)
+    {
+        let weak = ui.as_weak();
+        ui.on_cycle_cloud_route(move || {
+            if let Some(win) = weak.upgrade() {
+                win.set_cloud_route_idx((win.get_cloud_route_idx() + 1) % 4);
+            }
+        });
+    }
     {
         let weak = ui.as_weak();
         let c = Arc::clone(&ctx);
         let s = Arc::clone(&sel);
         ui.on_save_cloud(move || {
-            let Some(win) = weak.upgrade() else {
-                return;
-            };
+            let Some(win) = weak.upgrade() else { return };
             let name = win.get_cloud_name_input().trim().to_string();
             if name.is_empty() {
-                win.set_toast_text("Укажите имя облачного хранилища".into());
+                win.set_toast_text("Укажите название хранилища".into());
                 return;
             }
             let kind = cloud_kind_from_idx(win.get_cloud_kind_idx());
             let url = win.get_cloud_url_input().trim().to_string();
+            let user = win.get_cloud_user_input().trim().to_string();
             let secret = win.get_cloud_secret_input().to_string();
+            let route = route_from_idx(win.get_cloud_route_idx());
             let id = s
                 .lock()
                 .ok()
-                .and_then(|g| g.active_cloud_id)
+                .and_then(|g| {
+                    if g.editing_new_cloud {
+                        None
+                    } else {
+                        g.active_cloud_id
+                    }
+                })
                 .unwrap_or_else(Uuid::new_v4);
             let account = CloudAccount {
                 id,
@@ -189,7 +375,7 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
                 root_folder: "/AsrSafe".to_string(),
                 quota_total_bytes: 0,
                 quota_used_bytes: 0,
-                route: NetworkRoute::Direct,
+                route,
                 enabled: true,
             };
             if let Ok(store) = c.store.lock() {
@@ -198,51 +384,30 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
                     return;
                 }
             }
-            if !secret.is_empty() {
+            if !secret.is_empty() || !user.is_empty() {
                 if let Ok(mut vault) = c.vault.lock() {
-                    vault.set(format!("cloud.{id}.secret"), secret.clone());
-                    if kind == CloudProviderKind::TeraBox {
-                        vault.set("terabox.ndus", secret);
+                    if !user.is_empty() {
+                        vault.set(format!("cloud.{id}.user"), user);
+                    }
+                    if !secret.is_empty() {
+                        vault.set(format!("cloud.{id}.secret"), secret.clone());
+                        if kind == CloudProviderKind::TeraBox {
+                            vault.set("terabox.ndus", secret);
+                        }
                     }
                     if let Some(pwd) = c.master_password.lock().ok().and_then(|p| p.clone()) {
                         let _ = vault.save_encrypted(&c.paths.vault_path, &pwd);
                     }
                 }
-                win.set_cloud_secret_input("".into());
             }
+            win.set_cloud_secret_input("".into());
+            win.set_cloud_modal_open(false);
             if let Ok(mut guard) = s.lock() {
                 guard.active_cloud_id = Some(id);
+                guard.editing_new_cloud = false;
                 refresh_crud_views(&win, &c, &mut guard);
             }
-            win.set_toast_text(format!("Облако «{name}» сохранено").into());
-        });
-    }
-
-    // Следующее / удаление облака
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        let s = Arc::clone(&sel);
-        ui.on_next_cloud(move || {
-            let Some(win) = weak.upgrade() else { return };
-            let list = c
-                .store
-                .lock()
-                .ok()
-                .and_then(|st| st.list_clouds().ok())
-                .unwrap_or_default();
-            if list.is_empty() {
-                return;
-            }
-            if let Ok(mut guard) = s.lock() {
-                let pos = list
-                    .iter()
-                    .position(|x| Some(x.id) == guard.active_cloud_id)
-                    .map(|i| (i + 1) % list.len())
-                    .unwrap_or(0);
-                guard.active_cloud_id = Some(list[pos].id);
-                refresh_crud_views(&win, &c, &mut guard);
-            }
+            win.set_toast_text(format!("Хранилище «{name}» сохранено").into());
         });
     }
     {
@@ -256,116 +421,12 @@ pub fn bind_crud(ui: &MainWindow, ctx: Arc<AppContext>, sel: Arc<Mutex<CrudSelec
             if let Ok(store) = c.store.lock() {
                 let _ = store.delete_cloud(id);
             }
+            win.set_cloud_modal_open(false);
             if let Ok(mut guard) = s.lock() {
                 guard.active_cloud_id = None;
                 refresh_crud_views(&win, &c, &mut guard);
             }
-            win.set_toast_text("Облако удалено из SQLite".into());
-        });
-    }
-
-    // Режим архива, сохранение, переключение и удаление задач
-    {
-        let weak = ui.as_weak();
-        ui.on_cycle_task_pack(move || {
-            if let Some(win) = weak.upgrade() {
-                win.set_task_pack_idx((win.get_task_pack_idx() + 1) % 3);
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        let s = Arc::clone(&sel);
-        ui.on_save_task(move || {
-            let Some(win) = weak.upgrade() else { return };
-            let name = win.get_task_name_input().trim().to_string();
-            let src_raw = win.get_task_source_input().trim().to_string();
-            if name.is_empty() || src_raw.is_empty() {
-                win.set_toast_text("Заполните название и путь папки задачи".into());
-                return;
-            }
-            let cloud_id = s
-                .lock()
-                .ok()
-                .and_then(|g| g.active_cloud_id)
-                .unwrap_or_else(Uuid::new_v4);
-            let id = s
-                .lock()
-                .ok()
-                .and_then(|g| g.active_task_id)
-                .unwrap_or_else(Uuid::new_v4);
-            let env = c.paths.anchor_env();
-            let task = BackupTask {
-                id,
-                name: name.clone(),
-                source: PortablePath::encode(&src_raw, &env),
-                target_cloud_id: cloud_id,
-                usb_matcher: Some(Default::default()),
-                usb_fallback: UsbFallbackRule::UploadDirectToCloud,
-                pack_mode: pack_mode_from_idx(win.get_task_pack_idx()),
-                strategy: BackupStrategy::Incremental,
-                split_size_mb: 3800,
-                excludes: BackupTask::default_excludes(),
-                rotation_guard_pct: 50,
-                upload_limit_mb_s: None,
-                enabled: true,
-            };
-            if let Ok(store) = c.store.lock() {
-                if let Err(err) = store.upsert_task(&task) {
-                    win.set_toast_text(format!("Ошибка сохранения задачи: {err}").into());
-                    return;
-                }
-            }
-            if let Ok(mut guard) = s.lock() {
-                guard.active_task_id = Some(id);
-                refresh_crud_views(&win, &c, &mut guard);
-            }
-            win.set_toast_text(format!("Задача «{name}» сохранена").into());
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        let s = Arc::clone(&sel);
-        ui.on_next_task(move || {
-            let Some(win) = weak.upgrade() else { return };
-            let list = c
-                .store
-                .lock()
-                .ok()
-                .and_then(|st| st.list_tasks().ok())
-                .unwrap_or_default();
-            if list.is_empty() {
-                return;
-            }
-            if let Ok(mut guard) = s.lock() {
-                let pos = list
-                    .iter()
-                    .position(|x| Some(x.id) == guard.active_task_id)
-                    .map(|i| (i + 1) % list.len())
-                    .unwrap_or(0);
-                guard.active_task_id = Some(list[pos].id);
-                refresh_crud_views(&win, &c, &mut guard);
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let c = Arc::clone(&ctx);
-        let s = Arc::clone(&sel);
-        ui.on_delete_task(move || {
-            let Some(win) = weak.upgrade() else { return };
-            let target = s.lock().ok().and_then(|g| g.active_task_id);
-            let Some(id) = target else { return };
-            if let Ok(store) = c.store.lock() {
-                let _ = store.delete_task(id);
-            }
-            if let Ok(mut guard) = s.lock() {
-                guard.active_task_id = None;
-                refresh_crud_views(&win, &c, &mut guard);
-            }
-            win.set_toast_text("Задача удалена из SQLite".into());
+            win.set_toast_text("Хранилище удалено из SQLite".into());
         });
     }
 }

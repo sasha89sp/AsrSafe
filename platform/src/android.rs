@@ -132,3 +132,11 @@ fn count_proc_fds() -> u64 {
         .map(|it| it.count() as u64)
         .unwrap_or(0)
 }
+
+pub fn pick_folder_dialog(_title: &str) -> Option<String> {
+    None
+}
+
+pub fn pick_file_dialog(_title: &str, _filter: &str) -> Option<String> {
+    None
+}

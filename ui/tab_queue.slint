@@ -1,12 +1,23 @@
-// Вкладка 2: Активная очередь (Этап 2: Wake Lock, защита ротации >50%, одноразовый сон).
+// Вкладка 2: Активная очередь (режим USB/SSD-буфер, пауза, ETA, 2 слота конвейера, мини-лог).
 
 import { Theme } from "theme.slint";
-import { ActionButton, FluentCard, MetricTile, ProgressBarFluent, StatusBadge } from "widgets.slint";
+import {
+    ActionButton,
+    FluentCard,
+    MetricTile,
+    ProgressBarFluent,
+    SectionHeader,
+    StatusBadge,
+    StatusDot,
+} from "widgets.slint";
 
-export component TabQueue inherits Flickable {
+export component TabQueue inherits Rectangle {
     in property <bool> is-windows: true;
     in property <bool> wake-lock-active: false;
     in property <bool> rotation-alert: false;
+    in property <bool> queue-running: false;
+    in property <bool> queue-paused: false;
+    in-out property <bool> queue-mode-usb: true;
     in-out property <int> post-action-idx: 0; // 0=Ничего, 1=Сон, 2=Гибернация, 3=Выкл
 
     in property <string> stage-text: "Очередь свободна • Готов к запуску";
@@ -14,117 +25,310 @@ export component TabQueue inherits Flickable {
     in property <string> progress-label: "0%";
     in property <string> current-batch: "—";
     in property <string> speed-text: "0.0 МБ/с";
+    in property <string> eta-text: "—";
     in property <string> done-text: "0 / 0";
+    in property <string> slot1-text: "Ожидание пакета";
+    in property <string> slot2-text: "Ожидание отправки";
+    in property <string> buffer-usage-text: "Буфер: 0 МБ / скользящий лимит";
+    in property <string> mini-log-text: "Журнал очереди пуст. Нажмите «Запустить», чтобы начать резервное копирование.";
 
     callback start-clicked();
+    callback toggle-pause-clicked();
     callback cancel-clicked();
+    callback toggle-queue-mode(bool);
     callback toggle-wake-lock();
     callback dismiss-rotation-alert(bool);
     callback cycle-post-action();
 
-    content-height: content.preferred-height;
-
-    content := VerticalLayout {
-        padding: 14px;
-        spacing: 12px;
-        alignment: start;
-
-        HorizontalLayout {
-            alignment: space-between;
+    VerticalLayout {
+        // Закреплённый заголовок
+        Rectangle {
+            background: Theme.bg-app;
             VerticalLayout {
-                spacing: 2px;
-                Text {
-                    text: "Активная очередь";
-                    color: Theme.text-main;
-                    font-size: 17px;
-                    font-weight: 700;
-                }
-                Text {
-                    text: "Независимые пакеты Batch_001..NNN.zip (ZIP64 + AES-256) со скользящим буфером";
-                    color: Theme.text-muted;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                }
-            }
-            if root.wake-lock-active : StatusBadge {
-                text: "Wake Lock активен";
-                bg: Theme.warn-soft;
-                fg: Theme.warn;
-            }
-        }
-
-        if root.rotation-alert : Rectangle {
-            border-radius: 9px;
-            background: Theme.danger-soft;
-            border-width: 1px;
-            border-color: Theme.danger;
-            HorizontalLayout {
-                padding: 10px;
-                spacing: 8px;
-                alignment: space-between;
-                Text {
-                    text: "Защита ротации (>50% изменений): автоудаление старой копии на паузе!";
-                    color: Theme.text-main;
-                    font-size: 11px;
-                    wrap: word-wrap;
-                    vertical-alignment: center;
-                }
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 10px;
                 HorizontalLayout {
-                    spacing: 6px;
-                    ActionButton { text: "Оставить старую"; clicked => { root.dismiss-rotation-alert(false); } }
-                    ActionButton { text: "Подтвердить"; danger: true; clicked => { root.dismiss-rotation-alert(true); } }
+                    alignment: space-between;
+                    spacing: 10px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: "Активная очередь";
+                            color: Theme.text-main;
+                            font-size: 18px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Независимые пакеты Batch_001..NNN.zip (ZIP64 + AES-256) со скользящим буфером";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        if root.queue-paused : StatusBadge {
+                            text: "На паузе";
+                            bg: Theme.warn-soft;
+                            fg: Theme.warn;
+                        }
+                        if root.wake-lock-active : StatusBadge {
+                            text: "Wake Lock";
+                            bg: Theme.info-soft;
+                            fg: Theme.info;
+                        }
+                    }
                 }
             }
         }
 
-        FluentCard {
-            VerticalLayout {
-                padding: 12px;
-                spacing: 10px;
+        Rectangle { height: 1px; background: Theme.border; }
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    ActionButton {
-                        text: "▶ Запустить очередь";
-                        primary: true;
-                        clicked => { root.start-clicked(); }
-                    }
-                    ActionButton {
-                        text: root.wake-lock-active ? "Снять Wake Lock" : "Включить Wake Lock";
-                        clicked => { root.toggle-wake-lock(); }
-                    }
-                    ActionButton {
-                        text: "✕ Отмена";
-                        clicked => { root.cancel-clicked(); }
+        Flickable {
+            vertical-stretch: 1;
+            clip: true;
+            content-height: body.preferred-height;
+
+            body := VerticalLayout {
+                width: parent.width;
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+
+                if root.rotation-alert : Rectangle {
+                    border-radius: 9px;
+                    background: Theme.danger-soft;
+                    border-width: 1px;
+                    border-color: Theme.danger;
+                    HorizontalLayout {
+                        padding: 11px;
+                        spacing: 10px;
+                        alignment: space-between;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Защита ротации (>50% изменений): автоудаление старой копии на паузе!";
+                            color: Theme.text-main;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            ActionButton { text: "Оставить старую"; compact: true; clicked => { root.dismiss-rotation-alert(false); } }
+                            ActionButton { text: "Подтвердить"; danger: true; compact: true; clicked => { root.dismiss-rotation-alert(true); } }
+                        }
                     }
                 }
 
-                HorizontalLayout {
-                    alignment: space-between;
-                    Text { text: root.stage-text; color: Theme.text-muted; font-size: 11px; }
-                    Text { text: root.progress-label; color: Theme.text-main; font-size: 11px; font-weight: 700; }
+                // Управление очередью и режим конвейера
+                FluentCard {
+                    VerticalLayout {
+                        padding: 13px;
+                        spacing: 11px;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                ActionButton {
+                                    text: "▶ Запустить";
+                                    primary: true;
+                                    enabled: !root.queue-running;
+                                    clicked => { root.start-clicked(); }
+                                }
+                                ActionButton {
+                                    text: root.queue-paused ? "▶ Продолжить" : "⏸ Пауза";
+                                    warn: root.queue-paused;
+                                    enabled: root.queue-running;
+                                    clicked => { root.toggle-pause-clicked(); }
+                                }
+                                ActionButton {
+                                    text: "Отмена";
+                                    danger: root.queue-running;
+                                    enabled: root.queue-running;
+                                    clicked => { root.cancel-clicked(); }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 4px;
+                                alignment: end;
+                                ActionButton {
+                                    text: "USB → Облако";
+                                    compact: true;
+                                    soft: root.queue-mode-usb;
+                                    clicked => {
+                                        root.queue-mode-usb = true;
+                                        root.toggle-queue-mode(true);
+                                    }
+                                }
+                                ActionButton {
+                                    text: "SSD-буфер";
+                                    compact: true;
+                                    soft: !root.queue-mode-usb;
+                                    clicked => {
+                                        root.queue-mode-usb = false;
+                                        root.toggle-queue-mode(false);
+                                    }
+                                }
+                                ActionButton {
+                                    text: root.wake-lock-active ? "Wake Lock: Вкл" : "Wake Lock";
+                                    compact: true;
+                                    soft: root.wake-lock-active;
+                                    clicked => { root.toggle-wake-lock(); }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.stage-text;
+                                color: Theme.text-muted;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.progress-label;
+                                color: Theme.text-main;
+                                font-size: 11.5px;
+                                font-weight: 700;
+                            }
+                        }
+
+                        ProgressBarFluent { progress: root.progress; }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            MetricTile { horizontal-stretch: 1; label: "ПАКЕТ"; value: root.current-batch; hint: "ZIP64 AES-256"; }
+                            MetricTile { horizontal-stretch: 1; label: "СКОРОСТЬ"; value: root.speed-text; hint: "Потоковая запись"; value-color: Theme.accent; }
+                            MetricTile { horizontal-stretch: 1; label: "ОСТАЛОСЬ (ETA)"; value: root.eta-text; hint: "Оценка по скорости"; value-color: Theme.info; }
+                            MetricTile { horizontal-stretch: 1; label: "ВЫПОЛНЕНО"; value: root.done-text; hint: "Докачка после сбоя"; value-color: Theme.success; }
+                        }
+
+                        if root.is-windows : HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: "После завершения очереди (одноразово для Windows):";
+                                color: Theme.text-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            ActionButton {
+                                text: root.post-action-idx == 0 ? "Ничего"
+                                    : (root.post-action-idx == 1 ? "Сон"
+                                    : (root.post-action-idx == 2 ? "Гибернация" : "Выключение"));
+                                compact: true;
+                                soft: root.post-action-idx != 0;
+                                clicked => { root.cycle-post-action(); }
+                            }
+                        }
+                    }
                 }
 
-                ProgressBarFluent { progress: root.progress; }
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    MetricTile { horizontal-stretch: 1; label: "ПАКЕТ"; value: root.current-batch; hint: "ZIP64 AES-256"; }
-                    MetricTile { horizontal-stretch: 1; label: "СКОРОСТЬ"; value: root.speed-text; hint: "Потоковая запись"; value-color: Theme.accent; }
-                    MetricTile { horizontal-stretch: 1; label: "ВЫПОЛНЕНО"; value: root.done-text; hint: "Докачка после сбоя"; value-color: Theme.success; }
-                }
-
-                if root.is-windows : HorizontalLayout {
-                    alignment: space-between;
+                // 2 визуальных слота конвейера
+                SectionHeader {
+                    title: "КОНВЕЙЕР (2 СЛОТА)";
                     Text {
-                        text: "После завершения (одноразово для Windows):";
+                        text: root.buffer-usage-text;
                         color: Theme.text-muted;
-                        font-size: 11px;
-                        vertical-alignment: center;
+                        font-size: 10px;
                     }
-                    ActionButton {
-                        text: root.post-action-idx == 0 ? "Ничего" : (root.post-action-idx == 1 ? "Сон" : (root.post-action-idx == 2 ? "Гибернация" : "Выключение"));
-                        clicked => { root.cycle-post-action(); }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    FluentCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                VerticalLayout {
+                                    alignment: center;
+                                    StatusDot { dot-color: root.queue-running ? Theme.accent : Theme.text-muted; }
+                                }
+                                Text {
+                                    text: root.queue-mode-usb
+                                        ? "ШАГ 1: ЗАПИСЬ НА USB + sync_all()"
+                                        : "ШАГ 1: СБОРКА В SSD-БУФЕР";
+                                    color: Theme.text-muted;
+                                    font-size: 9.5px;
+                                    font-weight: 700;
+                                }
+                            }
+                            Text {
+                                text: root.slot1-text;
+                                color: Theme.text-main;
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    FluentCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                VerticalLayout {
+                                    alignment: center;
+                                    StatusDot { dot-color: root.queue-running ? Theme.success : Theme.text-muted; }
+                                }
+                                Text {
+                                    text: "ШАГ 2: ОТПРАВКА В ОБЛАКО";
+                                    color: Theme.text-muted;
+                                    font-size: 9.5px;
+                                    font-weight: 700;
+                                }
+                            }
+                            Text {
+                                text: root.slot2-text;
+                                color: Theme.text-main;
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // Живой мини-лог очереди
+                FluentCard {
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text {
+                            text: "СОБЫТИЯ ОЧЕРЕДИ (БЕЗ СЕКРЕТОВ)";
+                            color: Theme.text-muted;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
+                        Rectangle {
+                            border-radius: 7px;
+                            background: Theme.bg-input;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            VerticalLayout {
+                                padding: 9px;
+                                Text {
+                                    text: root.mini-log-text;
+                                    color: Theme.text-muted;
+                                    font-size: 10.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
                     }
                 }
             }

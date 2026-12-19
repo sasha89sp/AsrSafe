@@ -56,7 +56,7 @@
 │       │   └── lock.rs             # Облачный .asrbox.lock с таймаутом автосброса
 │       ├── secrets.rs              # Vault AES-256-GCM + Argon2id + памятка паролей
 │       ├── logging.rs              # tracing + ротация в UserData/logs/ + маскирование
-│       ├── metrics.rs              # BottleneckAnalyzer (CPU/RAM/Handles/>100мс)
+│       ├── metrics.rs              # BottleneckAnalyzer (норм. CPU %, RAM, Handles, >100мс)
 │       ├── network/
 │       │   ├── mod.rs              # Экспорт прокси и AmneziaWG
 │       │   ├── proxy.rs            # HTTP/SOCKS5/socks5h ProxyConfig + build_http_client
@@ -93,7 +93,7 @@
 │   └── src/
 │       ├── lib.rs
 │       ├── common.rs               # PlatformPaths, Capabilities, PowerAction, TrayAction/Handle
-│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB
+│       ├── windows.rs              # Portable UserData/, Mutex, crash.log, power, автозапуск, USB, диалоги папок/файлов
 │       ├── windows_tray.rs         # Нативный трей Windows (Shell_NotifyIconW + меню)
 │       ├── windows/
 │       │   └── mtp.rs              # Нативный WPD/MTP read-only BackupSource (COM API)
@@ -108,14 +108,19 @@
 │   └── src/
 │       ├── lib.rs                  # Общий bootstrap (Desktop + android_main для cdylib)
 │       ├── main.rs                 # Компактная точка входа Desktop / Windows portable
-│       ├── cloud_actions.rs        # Сборка CloudTransport, поиск index.zip, восстановление, TeraBox корзина
-│       ├── crud_bridge.rs          # Живой CRUD облаков/задач и разблокировка vault.enc
+│       ├── cloud_actions.rs        # Сборка CloudTransport и живая очистка корзины TeraBox
+│       ├── crud_bridge.rs          # Живой CRUD облаков (VecModel) и создание/открытие vault.enc
+│       ├── explorer_actions.rs     # Листинг облака/локального LastRun, mkdir, поиск index.zip, safe restore
+│       ├── network_bridge.rs       # Памятка паролей, Wake Lock, автозапуск, прокси, AmneziaWG
 │       ├── phone_adb_actions.rs    # Оркестрация режима «Максимум (ADB / Wi-Fi ADB / Root)»
 │       ├── phone_backup.rs         # Оркестрация бэкапа Android (MTP и маршрутизация ADB)
 │       ├── phone_lan_actions.rs    # Wi-Fi LAN приёмник (Windows) и Android On-Device отправка
-│       ├── pipeline.rs             # Реальный конвейер очереди (ZIP64+TAR+AES, USB, lock, облако, питание)
-│       ├── ui_bridge.rs            # Связка данных, прокси, AmneziaWG, Self-Test и лог-просмотрщика
-│       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления, лог)
+│       ├── pipeline.rs             # Конвейер очереди (ZIP64+TAR+AES, пауза, ETA, USB, облако)
+│       ├── pipeline_ui.rs          # Обновление UI очереди (2 слота, ETA, буфер, мини-лог, питание)
+│       ├── settings_bridge.rs      # Загрузка/сохранение настроек Windows, rev #N, .asrbox.lock, .conf
+│       ├── task_crud.rs            # Модальный CRUD задач и нативный выбор исходной папки
+│       ├── ui_bridge.rs            # Оркестратор связки Slint ↔ Tokio (фильтры, диагностика, телефон)
+│       └── workers.rs              # Фоновые задачи (Self-Test ×3, метрики, бэкап, обновления sasha89sp/AsrSafe, лог)
 │
 ├── android/                        # Gradle-обёртка и нативные компоненты Android APK
 │   ├── settings.gradle.kts
@@ -133,16 +138,19 @@
 │
 └── ui/                             # Слой 5: Чистый Slint UI
     ├── theme.slint                 # Палитра Fluent (dark/light/accent)
-    ├── icons.slint                 # Логотип «Замок-Блок» и векторные значки
+    ├── types.slint                 # Структуры Slint (CloudCardData, TaskCardData, ExplorerRowData)
+    ├── icons.slint                 # Логотип «Замок-Блок» и векторные 24×24 SVG Path иконки
     ├── strings.slint               # Строки локализации (ru / en)
-    ├── widgets.slint               # Карточки, бейджи, кнопки, прогресс, чипы сети
-    ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар, диалог сбоя старта
+    ├── widgets.slint               # FluentCard, ActionButton, InputField (placeholder), ToggleRow, MetricTile
+    ├── sidebar.slint               # TopToolbar (36px) и SidebarPanel (векторные иконки, компактный путь)
+    ├── sync_modals.slint           # Модальные окна CloudEditModal и TaskEditModal
+    ├── mobile_chrome.slint         # Свайп-меню, нижняя панель, статус-бар с CPU/rev/питанием, диалог старта
     ├── android_backup_panel.slint  # Панель «Бэкап этого телефона» (только Android)
     ├── phone_panel.slint           # Компактная панель «Бэкап Android» (MTP/ADB/LAN, Windows)
-    ├── tab_sync.slint              # Вкладка «Задачи и Облака»
-    ├── tab_queue.slint             # Вкладка «Активная очередь»
-    ├── tab_explorer.slint          # Вкладка «Проводник облака»
-    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления»
-    ├── tab_platform.slint          # Вкладка «Система и ОС» (сеть/прокси + Windows/Android)
-    └── main.slint                  # Адаптивное окно (1140/540/390px) и модалки
+    ├── tab_sync.slint              # Вкладка «Задачи и Облака» (vault.enc + карточки + модалки)
+    ├── tab_queue.slint             # Вкладка «Активная очередь» (пауза, ETA, 2 слота, мини-лог)
+    ├── tab_explorer.slint          # Вкладка «Проводник облака» (листинг, mkdir, поиск, выбор пакета)
+    ├── tab_diag.slint              # Вкладка «Диагностика и Обновления» (CPU-уровень, фильтры логов, релизы)
+    ├── tab_platform.slint          # Вкладка «Система и ОС» (прокси/AWG, тумблеры Windows, Android)
+    └── main.slint                  # Адаптивное окно (1140/540/390px) и привязки к Rust
 ```

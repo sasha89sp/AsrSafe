@@ -2,20 +2,25 @@
 //!
 //! - Перехват паник в `logs/crash.log`.
 //! - Single Instance через Named Mutex на Windows.
-//! - Нативный системный трей Windows (`Shell_NotifyIconW`) + сворачивание по «X».
+//! - Нативный системный трей Windows (`Shell_NotifyIconW`) + настраиваемое сворачивание по «X».
 //! - Пошаговый журнал запуска (5 шагов) и диалог ошибки старта (Android / desktop).
 //! - Точка входа `android_main` для `cdylib` (`backend-android-activity-06`).
 
 mod cloud_actions;
 mod crud_bridge;
+mod explorer_actions;
+mod network_bridge;
 mod phone_adb_actions;
 mod phone_backup;
 mod phone_lan_actions;
 mod pipeline;
+mod pipeline_ui;
+mod settings_bridge;
+mod task_crud;
 mod ui_bridge;
 mod workers;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -159,7 +164,6 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         vault_state,
     );
 
-    // Tokio runtime
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -182,6 +186,11 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         proxy: Arc::new(Mutex::new(None)),
         awg_tunnel: Arc::new(Mutex::new(None)),
         cancel_flag: Arc::new(AtomicBool::new(false)),
+        pause_flag: Arc::new(AtomicBool::new(false)),
+        minimize_to_tray: Arc::new(AtomicBool::new(true)),
+        queue_mode_usb: Arc::new(AtomicBool::new(true)),
+        selected_restore_batch: Arc::new(Mutex::new(None)),
+        explorer_dir: Arc::new(Mutex::new("/".to_string())),
         device_id,
     });
 
@@ -194,7 +203,6 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         "Главное окно Slint инициализировано",
     );
 
-    // Нативный системный трей Windows (Shell_NotifyIconW)
     let tray_guard = if asrsafe_platform::capabilities().supports_tray {
         let weak = ui.as_weak();
         match asrsafe_platform::spawn_tray("AsrSafe v1.0.0", move |action| {
@@ -232,12 +240,18 @@ pub fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         "AsrSafe запущен успешно:\n{}",
         report.format_log()
     );
+    let min_tray_flag = Arc::clone(&ctx.minimize_to_tray);
     ui_bridge::bind_ui(&ui, ctx, &report);
 
     if tray_guard.is_some() {
-        // Сворачивание в трей при закрытии по «X» вместо выхода из процесса
-        ui.window()
-            .on_close_requested(|| slint::CloseRequestResponse::HideWindow);
+        ui.window().on_close_requested(move || {
+            if min_tray_flag.load(Ordering::Relaxed) {
+                slint::CloseRequestResponse::HideWindow
+            } else {
+                let _ = slint::quit_event_loop();
+                slint::CloseRequestResponse::HideWindow
+            }
+        });
         ui.show()?;
         slint::run_event_loop_until_quit()?;
     } else {

@@ -9,6 +9,17 @@ export component FluentCard inherits Rectangle {
     border-color: Theme.border;
 }
 
+export component StatusDot inherits Rectangle {
+    in property <color> dot-color: Theme.success;
+    in property <length> size: 7px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: dot-color;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+}
+
 export component StatusBadge inherits Rectangle {
     in property <string> text;
     in property <color> bg: Theme.accent-soft;
@@ -16,6 +27,7 @@ export component StatusBadge inherits Rectangle {
     border-radius: 99px;
     background: bg;
     height: 20px;
+    horizontal-stretch: 0;
 
     HorizontalLayout {
         padding-left: 8px;
@@ -31,36 +43,205 @@ export component StatusBadge inherits Rectangle {
     }
 }
 
+export component RouteChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> accent-tint: false;
+    height: 18px;
+    border-radius: 4px;
+    horizontal-stretch: 0;
+    background: accent-tint ? Theme.accent-soft : Theme.bg-hover;
+    border-width: 1px;
+    border-color: accent-tint ? Theme.accent : Theme.border;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: accent-tint ? Theme.accent : Theme.text-muted;
+            font-size: 9px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
 export component ActionButton inherits Rectangle {
     in property <string> text;
     in property <bool> primary: false;
+    in property <bool> soft: false;
+    in property <bool> warn: false;
     in property <bool> danger: false;
+    in property <bool> compact: false;
+    in property <bool> enabled: true;
     callback clicked();
 
-    height: 30px;
+    horizontal-stretch: 0;
+    height: compact ? 26px : 30px;
     border-radius: 6px;
+    opacity: enabled ? 1.0 : 0.5;
     border-width: primary ? 0px : 1px;
-    border-color: danger ? Theme.danger : Theme.border-strong;
-    background: touch.has-hover
-        ? (primary ? Theme.accent-hover : Theme.bg-hover)
-        : (primary ? Theme.accent : (danger ? Theme.danger-soft : Theme.bg-surface));
+    border-color: danger ? Theme.danger
+        : (warn ? Theme.warn
+        : (soft ? Theme.accent : Theme.border-strong));
+    background: touch.has-hover && enabled
+        ? (primary ? Theme.accent-hover
+            : (danger ? Theme.danger-soft
+            : (soft ? Theme.accent-soft : Theme.bg-hover)))
+        : (primary ? Theme.accent
+            : (danger ? Theme.danger-soft
+            : (warn ? Theme.warn-soft
+            : (soft ? Theme.accent-soft : Theme.bg-surface))));
 
     touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => { root.clicked(); }
     }
 
     HorizontalLayout {
-        padding-left: 11px;
-        padding-right: 11px;
+        padding-left: compact ? 9px : 12px;
+        padding-right: compact ? 9px : 12px;
         alignment: center;
         Text {
             text: root.text;
-            color: primary ? Theme.accent-text : (danger ? Theme.danger : Theme.text-main);
-            font-size: 11px;
+            color: primary ? Theme.accent-text
+                : (danger ? Theme.danger
+                : (warn ? Theme.warn
+                : (soft ? Theme.accent : Theme.text-main)));
+            font-size: compact ? 10.5px : 11px;
             font-weight: primary ? 700 : 600;
             vertical-alignment: center;
         }
     }
+}
+
+export component InputField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <bool> is-password: false;
+    in property <bool> enabled: true;
+    callback accepted(string);
+
+    height: 30px;
+    border-radius: 6px;
+    background: Theme.bg-input;
+    border-width: 1px;
+    border-color: field.has-focus ? Theme.accent : Theme.border-strong;
+
+    if root.text == "" && root.placeholder != "" : Text {
+        x: 9px;
+        y: 0px;
+        width: parent.width - 18px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        opacity: 0.72;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    field := TextInput {
+        x: 9px;
+        y: 0px;
+        width: parent.width - 18px;
+        height: parent.height;
+        text <=> root.text;
+        enabled: root.enabled;
+        color: Theme.text-main;
+        font-size: 11px;
+        single-line: true;
+        input-type: root.is-password ? InputType.password : InputType.text;
+        vertical-alignment: center;
+        accepted => { root.accepted(self.text); }
+    }
+}
+
+export component ToggleRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle: "";
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    min-height: 36px;
+    border-radius: 7px;
+    background: ta.has-hover ? Theme.bg-hover : transparent;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 10px;
+        alignment: space-between;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 1px;
+            alignment: center;
+            Text {
+                text: root.title;
+                color: Theme.text-main;
+                font-size: 11.5px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+            if root.subtitle != "" : Text {
+                text: root.subtitle;
+                color: Theme.text-muted;
+                font-size: 10px;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 34px;
+                height: 18px;
+                border-radius: 9px;
+                background: root.checked ? Theme.accent : Theme.bg-input;
+                border-width: 1px;
+                border-color: root.checked ? Theme.accent : Theme.border-strong;
+
+                Rectangle {
+                    x: root.checked ? 18px : 3px;
+                    y: 3px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: root.checked ? Theme.accent-text : Theme.text-muted;
+                    animate x { duration: 120ms; }
+                }
+            }
+        }
+    }
+}
+
+export component SectionHeader inherits HorizontalLayout {
+    in property <string> title;
+    spacing: 8px;
+    alignment: space-between;
+    Text {
+        text: root.title;
+        color: Theme.text-muted;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        vertical-alignment: center;
+    }
+    @children
 }
 
 export component MetricTile inherits Rectangle {
@@ -73,22 +254,24 @@ export component MetricTile inherits Rectangle {
     border-radius: 9px;
     border-width: 1px;
     border-color: Theme.border;
-    min-height: 66px;
+    min-height: 68px;
 
     VerticalLayout {
-        padding: 9px;
+        padding: 10px;
         spacing: 2px;
         Text {
             text: root.label;
             color: Theme.text-muted;
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 700;
+            letter-spacing: 0.4px;
         }
         Text {
             text: root.value;
             color: root.value-color;
             font-size: 17px;
             font-weight: 700;
+            overflow: elide;
         }
         Text {
             text: root.hint;
@@ -115,5 +298,6 @@ export component ProgressBarFluent inherits Rectangle {
         width: parent.width * max(0.0, min(1.0, root.progress));
         border-radius: 99px;
         background: Theme.accent;
+        animate width { duration: 150ms; }
     }
 }

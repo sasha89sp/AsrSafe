@@ -1,8 +1,8 @@
 // Главное адаптивное окно AsrSafe (1140px / 540px / Android 390px).
 
 import { Theme } from "theme.slint";
-import { Strings } from "strings.slint";
-import { LockBlockLogo } from "icons.slint";
+import { CloudCardData, ExplorerRowData, TaskCardData } from "types.slint";
+import { SidebarPanel, TopToolbar } from "sidebar.slint";
 import { TabSync } from "tab_sync.slint";
 import { TabQueue } from "tab_queue.slint";
 import { TabExplorer } from "tab_explorer.slint";
@@ -15,45 +15,6 @@ import {
     StatusBarStrip,
 } from "mobile_chrome.slint";
 
-component NavItem inherits Rectangle {
-    in property <string> label;
-    in property <string> short-mark;
-    in property <bool> active: false;
-    in property <bool> icons-only: false;
-    callback clicked();
-
-    height: 36px;
-    border-radius: 7px;
-    background: active ? Theme.accent-soft : (touch.has-hover ? Theme.bg-hover : transparent);
-
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
-
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 8px;
-        alignment: icons-only ? center : start;
-
-        Text {
-            text: root.short-mark;
-            color: root.active ? Theme.accent : Theme.text-muted;
-            font-size: 12px;
-            font-weight: 700;
-            vertical-alignment: center;
-        }
-        if !root.icons-only : Text {
-            text: root.label;
-            color: root.active ? Theme.accent : Theme.text-muted;
-            font-size: 12px;
-            font-weight: root.active ? 700 : 500;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-    }
-}
-
 export component MainWindow inherits Window {
     title: "AsrSafe v1.0.0 — Portable";
     preferred-width: 1140px;
@@ -63,10 +24,10 @@ export component MainWindow inherits Window {
     background: Theme.bg-app;
 
     in-out property <int> active-tab: 0;
-    in-out property <int> sidebar-mode: 0; // 0 = полный, 1 = значки, 2 = скрыт
+    in-out property <int> sidebar-mode: 0; // 0=полный, 1=значки, 2=скрыт
     in-out property <bool> drawer-open: false;
     in-out property <bool> show-bottom-nav: true;
-    in-out property <int> status-bar-pos: 0; // 0 = снизу, 1 = сверху, 2 = скрыта
+    in-out property <int> status-bar-pos: 0;
     in-out property <bool> startup-error-open: false;
     in property <string> startup-error-message: "";
     in property <string> toast-text: "";
@@ -75,7 +36,11 @@ export component MainWindow inherits Window {
     in property <bool> is-windows: true;
     in property <bool> is-android: false;
     in property <string> data-dir: "UserData\\";
+    in property <string> data-dir-short: "Portable • .\\UserData\\";
     in property <string> startup-log: "";
+    in property <int> revision-counter: 1;
+    in property <string> lock-status-text: "Локально: свободно (.asrbox.lock)";
+
     in property <string> usb-status-text: "Не найдена";
     in property <bool> usb-connected: false;
     in-out property <string> phone-device-id: "";
@@ -97,29 +62,52 @@ export component MainWindow inherits Window {
     in property <string> error-detail: "Ошибок не обнаружено.";
     in property <bool> has-errors: false;
     in property <string> cpu-text: "0.0%";
+    in property <int> cpu-level: 0;
     in property <string> ram-text: "0.0 МБ";
     in property <string> handles-text: "0";
     in property <string> slow-ops-text: "0";
+    in property <string> slow-ops-detail: "Медленных операций (>100 мс) не зафиксировано.";
     in property <string> selftest-output: "Нажмите кнопку проверки для запуска Self-Test.";
-    in property <string> update-status: "Текущая версия: v1.0.0";
+    in property <string> update-status: "Текущая версия: v1.0.0 • GitHub: sasha89sp/AsrSafe";
     in property <string> changelog-preview: "";
+
+    in property <bool> queue-running: false;
+    in property <bool> queue-paused: false;
+    in-out property <bool> queue-mode-usb: true;
     in property <string> queue-stage-text: "Очередь свободна • Готов к запуску";
     in property <float> queue-progress: 0.0;
     in property <string> queue-progress-label: "0%";
     in property <string> queue-current-batch: "—";
     in property <string> queue-speed-text: "0.0 МБ/с";
+    in property <string> queue-eta-text: "—";
     in property <string> queue-done-text: "0 / 0";
+    in property <string> queue-slot1-text: "Ожидание пакета";
+    in property <string> queue-slot2-text: "Ожидание отправки";
+    in property <string> queue-buffer-text: "Буфер: 0 МБ / скользящий лимит";
+    in property <string> queue-mini-log: "Журнал очереди пуст.";
+
     in-out property <string> explorer-search: "";
     in property <string> explorer-result: "Введите имя файла для поиска внутри index.zip.";
     in-out property <int> explorer-provider-idx: 0;
+    in property <string> explorer-current-path: "/";
+    in property <[ExplorerRowData]> explorer-rows: [];
+    in property <string> explorer-listing-status: "Нажмите «Обновить» для загрузки содержимого хранилища.";
+    in-out property <string> explorer-mkdir-name: "";
+    in property <string> explorer-selected-batch: "Не выбран (будет использован последний локальный)";
     in-out property <bool> explorer-restore-to-new: true;
     in-out property <bool> explorer-apply-inc: true;
     in property <string> explorer-restore-status: "Восстановление по умолчанию создаёт новую папку *_Restored_YYYY-MM-DD.";
+
     in-out property <bool> wake-lock-active: false;
     in-out property <bool> rotation-alert: false;
     in-out property <int> post-action-idx: 0;
     in-out property <bool> autostart-enabled: false;
     in-out property <bool> tray-active: false;
+    in-out property <bool> minimize-to-tray: true;
+    in-out property <bool> pause-fullscreen-games: true;
+    in-out property <bool> wake-lock-enabled: true;
+    in-out property <string> delayed-start-input: "0";
+    in-out property <string> global-limit-input: "0";
     in-out property <bool> android-wifi-only: true;
     in-out property <bool> android-charging-only: false;
     in-out property <int> proxy-mode-idx: 0;
@@ -128,35 +116,61 @@ export component MainWindow inherits Window {
     in-out property <string> awg-conf-input: "";
     in-out property <bool> awg-active: false;
 
+    in property <bool> vault-exists: false;
     in-out property <bool> vault-unlocked: false;
-    in property <string> vault-status-text: "Закрыто";
+    in property <string> vault-status-text: "Не создан";
     in-out property <string> master-password-input: "";
+
+    in property <[CloudCardData]> cloud-cards: [];
+    in property <[TaskCardData]> task-cards: [];
     in property <string> clouds-summary: "0";
-    in property <string> active-cloud-label: "Не выбрано";
+    in property <string> tasks-summary: "0";
+    in-out property <bool> cloud-modal-open: false;
+    in-out property <bool> cloud-modal-is-new: true;
     in-out property <string> cloud-name-input: "";
     in-out property <int> cloud-kind-idx: 0;
     in-out property <string> cloud-url-input: "";
+    in-out property <string> cloud-user-input: "";
     in-out property <string> cloud-secret-input: "";
-    in property <string> tasks-summary: "0";
-    in property <string> active-task-label: "Не выбрана";
+    in-out property <int> cloud-route-idx: 0;
+    in-out property <bool> task-modal-open: false;
+    in-out property <bool> task-modal-is-new: true;
     in-out property <string> task-name-input: "";
     in-out property <string> task-source-input: "";
+    in property <string> task-target-cloud-label: "Не выбрано";
     in-out property <int> task-pack-idx: 2;
-    in property <string> live-log-text: "Нажмите «Обновить лог» для просмотра последних записей.";
+    in-out property <int> task-strategy-idx: 0;
+    in-out property <string> task-split-mb-input: "3800";
+    in-out property <string> task-rotation-pct-input: "50";
+    in-out property <string> task-limit-mb-input: "0";
+    in-out property <bool> task-usb-fallback: true;
+
+    in property <string> live-log-text: "Загрузка последних записей…";
     in-out property <int> log-filter-idx: 0;
+    in-out property <int> log-cat-idx: 0;
+    in-out property <string> log-search-input: "";
 
     callback run-selftest-archiver();
     callback run-selftest-sqlite();
     callback run-selftest-network();
     callback refresh-log-viewer();
     callback cycle-log-filter();
+    callback set-log-category(int);
     callback copy-redacted-log();
     callback check-updates();
     callback backup-userdata();
     callback check-usb();
     callback export-memo();
     callback start-queue();
+    callback run-task(string);
+    callback toggle-pause-queue();
     callback cancel-queue();
+    callback toggle-queue-mode(bool);
+    callback explorer-provider-changed(int);
+    callback explorer-refresh();
+    callback explorer-navigate-up();
+    callback explorer-open-row(string, bool);
+    callback explorer-create-folder(string);
     callback search-index(string);
     callback toggle-wake-lock();
     callback dismiss-rotation-alert(bool);
@@ -164,19 +178,28 @@ export component MainWindow inherits Window {
     callback clear-terabox-recycle();
     callback trigger-safe-restore();
     callback toggle-autostart();
+    callback save-windows-settings();
+    callback check-lock-status();
     callback cycle-proxy-mode();
     callback apply-proxy(string);
+    callback browse-awg-conf();
     callback connect-awg(string);
     callback disconnect-awg();
     callback unlock-vault(string);
+    callback open-new-cloud();
+    callback edit-cloud(string);
     callback cycle-cloud-kind();
+    callback cycle-cloud-route();
     callback save-cloud();
     callback delete-cloud();
-    callback next-cloud();
+    callback open-new-task();
+    callback edit-task(string);
+    callback browse-task-source();
+    callback cycle-task-target-cloud();
     callback cycle-task-pack();
+    callback cycle-task-strategy();
     callback save-task();
     callback delete-task();
-    callback next-task();
     callback phone-scan();
     callback phone-connect-wireless();
     callback phone-start-lan-receiver();
@@ -189,123 +212,34 @@ export component MainWindow inherits Window {
     property <bool> compact-mode: root.width < 520px || root.is-android;
 
     VerticalLayout {
-        x: 0px;
-        y: 0px;
-        width: root.width;
-        height: root.height;
-        // Верхняя панель заголовка
-        Rectangle {
-            height: 40px;
-            background: Theme.bg-surface;
-            border-width: 1px;
-            border-color: Theme.border;
+        x: 0px; y: 0px; width: root.width; height: root.height;
 
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                spacing: 8px;
-                alignment: space-between;
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    if root.compact-mode : Rectangle {
-                        width: 28px;
-                        height: 24px;
-                        border-radius: 5px;
-                        background: Theme.bg-hover;
-                        TouchArea { clicked => { root.drawer-open = !root.drawer-open; } }
-                        Text {
-                            text: "☰";
-                            color: Theme.text-main;
-                            font-size: 13px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
-                    LockBlockLogo { size: 22px; }
-                    Text {
-                        text: "AsrSafe v1.0.0 — " + root.os-name;
-                        color: Theme.text-main;
-                        font-size: 12px;
-                        font-weight: 700;
-                        vertical-alignment: center;
-                    }
-                }
-
-                if !root.compact-mode : Rectangle {
-                    height: 24px;
-                    border-radius: 5px;
-                    background: Theme.bg-hover;
-                    TouchArea {
-                        clicked => { root.sidebar-mode = Math.mod(root.sidebar-mode + 1, 3); }
-                    }
-                    HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
-                        Text {
-                            text: root.sidebar-mode == 0 ? "Меню: Полное" : (root.sidebar-mode == 1 ? "Меню: Значки" : "Меню: Скрыто");
-                            color: Theme.text-muted;
-                            font-size: 10px;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
+        TopToolbar {
+            os-name: root.os-name;
+            revision-counter: root.revision-counter;
+            toggle-menu => {
+                if root.compact-mode { root.drawer-open = !root.drawer-open; }
+                else { root.sidebar-mode = Math.mod(root.sidebar-mode + 1, 3); }
             }
+            toggle-theme => { Theme.dark-mode = !Theme.dark-mode; }
         }
 
-        // Верхняя строка состояния (опционально)
         if root.status-bar-pos == 1 : StatusBarStrip {
-            toast-text: root.toast-text;
-            cpu-text: root.cpu-text;
-            ram-text: root.ram-text;
-            handles-text: root.handles-text;
+            toast-text: root.toast-text; has-errors: root.has-errors;
+            is-windows: root.is-windows; revision-counter: root.revision-counter;
+            post-action-idx: root.post-action-idx; cpu-text: root.cpu-text;
+            cpu-level: root.cpu-level; ram-text: root.ram-text; handles-text: root.handles-text;
+            cycle-post-action => { root.cycle-post-action(); }
         }
 
-        // Рабочая область
         HorizontalLayout {
             vertical-stretch: 1;
 
-            if root.sidebar-mode != 2 && !root.compact-mode : Rectangle {
-                width: root.sidebar-mode == 1 ? 56px : 214px;
-                background: Theme.bg-surface;
-                border-width: 1px;
-                border-color: Theme.border;
-
-                VerticalLayout {
-                    padding: 8px;
-                    spacing: 4px;
-
-                    NavItem { short-mark: "☁"; label: Strings.tab-sync; active: root.active-tab == 0; icons-only: root.sidebar-mode == 1; clicked => { root.active-tab = 0; } }
-                    NavItem { short-mark: "↑"; label: Strings.tab-queue; active: root.active-tab == 1; icons-only: root.sidebar-mode == 1; clicked => { root.active-tab = 1; } }
-                    NavItem { short-mark: "□"; label: Strings.tab-explorer; active: root.active-tab == 2; icons-only: root.sidebar-mode == 1; clicked => { root.active-tab = 2; } }
-                    NavItem { short-mark: "●"; label: Strings.tab-diag; active: root.active-tab == 3; icons-only: root.sidebar-mode == 1; clicked => { root.active-tab = 3; } }
-                    NavItem { short-mark: "⚙"; label: Strings.tab-platform; active: root.active-tab == 4; icons-only: root.sidebar-mode == 1; clicked => { root.active-tab = 4; } }
-
-                    Rectangle { vertical-stretch: 1; }
-
-                    if root.sidebar-mode == 0 : Rectangle {
-                        border-radius: 8px;
-                        background: Theme.bg-card;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        VerticalLayout {
-                            padding: 8px;
-                            spacing: 2px;
-                            Text {
-                                text: root.has-errors ? "Есть проблемы" : Strings.health-ok;
-                                color: root.has-errors ? Theme.danger : Theme.success;
-                                font-size: 11px;
-                                font-weight: 700;
-                            }
-                            Text {
-                                text: "SQLite WAL • " + root.data-dir;
-                                color: Theme.text-muted;
-                                font-size: 10px;
-                                overflow: elide;
-                            }
-                        }
-                    }
-                }
+            if root.sidebar-mode != 2 && !root.compact-mode : SidebarPanel {
+                active-tab <=> root.active-tab;
+                icons-only: root.sidebar-mode == 1;
+                has-errors: root.has-errors;
+                data-dir-short: root.data-dir-short;
             }
 
             Rectangle {
@@ -314,128 +248,113 @@ export component MainWindow inherits Window {
 
                 if root.active-tab == 0 : TabSync {
                     is-windows: root.is-windows;
-                    usb-status-text: root.usb-status-text;
-                    usb-connected: root.usb-connected;
-                    phone-status-text: root.phone-status-text;
-                    phone-diag-note: root.phone-diag-note;
-                    lan-status-text: root.lan-status-text;
-                    phone-connected: root.phone-device-id != "";
-                    phone-cat-photos <=> root.phone-cat-photos;
-                    phone-cat-docs <=> root.phone-cat-docs;
-                    phone-cat-messengers <=> root.phone-cat-messengers;
-                    phone-adb-mode <=> root.phone-adb-mode;
-                    phone-cat-apks <=> root.phone-cat-apks;
-                    phone-allow-root <=> root.phone-allow-root;
+                    usb-status-text: root.usb-status-text; usb-connected: root.usb-connected;
+                    phone-status-text: root.phone-status-text; phone-diag-note: root.phone-diag-note;
+                    lan-status-text: root.lan-status-text; phone-connected: root.phone-device-id != "";
+                    phone-cat-photos <=> root.phone-cat-photos; phone-cat-docs <=> root.phone-cat-docs;
+                    phone-cat-messengers <=> root.phone-cat-messengers; phone-adb-mode <=> root.phone-adb-mode;
+                    phone-cat-apks <=> root.phone-cat-apks; phone-allow-root <=> root.phone-allow-root;
                     phone-wireless-addr <=> root.phone-wireless-addr;
-                    vault-unlocked: root.vault-unlocked;
-                    vault-status-text: root.vault-status-text;
-                    master-password-input <=> root.master-password-input;
-                    clouds-summary: root.clouds-summary;
-                    active-cloud-label: root.active-cloud-label;
-                    cloud-name-input <=> root.cloud-name-input;
-                    cloud-kind-idx <=> root.cloud-kind-idx;
-                    cloud-url-input <=> root.cloud-url-input;
-                    cloud-secret-input <=> root.cloud-secret-input;
-                    tasks-summary: root.tasks-summary;
-                    active-task-label: root.active-task-label;
-                    task-name-input <=> root.task-name-input;
-                    task-source-input <=> root.task-source-input;
-                    task-pack-idx <=> root.task-pack-idx;
+                    vault-exists: root.vault-exists; vault-unlocked: root.vault-unlocked;
+                    vault-status-text: root.vault-status-text; master-password-input <=> root.master-password-input;
+                    cloud-cards: root.cloud-cards; task-cards: root.task-cards;
+                    clouds-summary: root.clouds-summary; tasks-summary: root.tasks-summary;
+                    cloud-modal-open <=> root.cloud-modal-open; cloud-modal-is-new: root.cloud-modal-is-new;
+                    cloud-name-input <=> root.cloud-name-input; cloud-kind-idx <=> root.cloud-kind-idx;
+                    cloud-url-input <=> root.cloud-url-input; cloud-user-input <=> root.cloud-user-input;
+                    cloud-secret-input <=> root.cloud-secret-input; cloud-route-idx <=> root.cloud-route-idx;
+                    task-modal-open <=> root.task-modal-open; task-modal-is-new: root.task-modal-is-new;
+                    task-name-input <=> root.task-name-input; task-source-input <=> root.task-source-input;
+                    task-target-cloud-label: root.task-target-cloud-label; task-pack-idx <=> root.task-pack-idx;
+                    task-strategy-idx <=> root.task-strategy-idx; task-split-mb-input <=> root.task-split-mb-input;
+                    task-rotation-pct-input <=> root.task-rotation-pct-input;
+                    task-limit-mb-input <=> root.task-limit-mb-input; task-usb-fallback <=> root.task-usb-fallback;
                     run-backup-clicked => { root.active-tab = 1; root.start-queue(); }
+                    run-task-clicked(id) => { root.active-tab = 1; root.run-task(id); }
                     check-usb-clicked => { root.check-usb(); }
-                    phone-scan => { root.phone-scan(); }
-                    phone-connect-wireless => { root.phone-connect-wireless(); }
-                    phone-start-lan-receiver => { root.phone-start-lan-receiver(); }
-                    phone-dry-run => { root.phone-dry-run(); }
-                    phone-run => { root.phone-run(); }
                     unlock-vault(pwd) => { root.unlock-vault(pwd); }
-                    cycle-cloud-kind => { root.cycle-cloud-kind(); }
-                    save-cloud => { root.save-cloud(); }
-                    delete-cloud => { root.delete-cloud(); }
-                    next-cloud => { root.next-cloud(); }
-                    cycle-task-pack => { root.cycle-task-pack(); }
-                    save-task => { root.save-task(); }
-                    delete-task => { root.delete-task(); }
-                    next-task => { root.next-task(); }
+                    open-new-cloud => { root.open-new-cloud(); } edit-cloud(id) => { root.edit-cloud(id); }
+                    cycle-cloud-kind => { root.cycle-cloud-kind(); } cycle-cloud-route => { root.cycle-cloud-route(); }
+                    save-cloud => { root.save-cloud(); } delete-cloud => { root.delete-cloud(); }
+                    open-new-task => { root.open-new-task(); } edit-task(id) => { root.edit-task(id); }
+                    browse-task-source => { root.browse-task-source(); }
+                    cycle-task-target-cloud => { root.cycle-task-target-cloud(); }
+                    cycle-task-pack => { root.cycle-task-pack(); } cycle-task-strategy => { root.cycle-task-strategy(); }
+                    save-task => { root.save-task(); } delete-task => { root.delete-task(); }
+                    phone-scan => { root.phone-scan(); } phone-connect-wireless => { root.phone-connect-wireless(); }
+                    phone-start-lan-receiver => { root.phone-start-lan-receiver(); }
+                    phone-dry-run => { root.phone-dry-run(); } phone-run => { root.phone-run(); }
                 }
                 if root.active-tab == 1 : TabQueue {
-                    is-windows: root.is-windows;
-                    wake-lock-active: root.wake-lock-active;
-                    rotation-alert: root.rotation-alert;
-                    post-action-idx <=> root.post-action-idx;
-                    stage-text: root.queue-stage-text;
-                    progress: root.queue-progress;
-                    progress-label: root.queue-progress-label;
-                    current-batch: root.queue-current-batch;
-                    speed-text: root.queue-speed-text;
-                    done-text: root.queue-done-text;
-                    start-clicked => { root.start-queue(); }
-                    cancel-clicked => { root.cancel-queue(); }
+                    is-windows: root.is-windows; wake-lock-active: root.wake-lock-active;
+                    rotation-alert: root.rotation-alert; queue-running: root.queue-running;
+                    queue-paused: root.queue-paused; queue-mode-usb <=> root.queue-mode-usb;
+                    post-action-idx <=> root.post-action-idx; stage-text: root.queue-stage-text;
+                    progress: root.queue-progress; progress-label: root.queue-progress-label;
+                    current-batch: root.queue-current-batch; speed-text: root.queue-speed-text;
+                    eta-text: root.queue-eta-text; done-text: root.queue-done-text;
+                    slot1-text: root.queue-slot1-text; slot2-text: root.queue-slot2-text;
+                    buffer-usage-text: root.queue-buffer-text; mini-log-text: root.queue-mini-log;
+                    start-clicked => { root.start-queue(); } toggle-pause-clicked => { root.toggle-pause-queue(); }
+                    cancel-clicked => { root.cancel-queue(); } toggle-queue-mode(usb) => { root.toggle-queue-mode(usb); }
                     toggle-wake-lock => { root.toggle-wake-lock(); }
                     dismiss-rotation-alert(ok) => { root.dismiss-rotation-alert(ok); }
                     cycle-post-action => { root.cycle-post-action(); }
                 }
                 if root.active-tab == 2 : TabExplorer {
-                    provider-idx <=> root.explorer-provider-idx;
-                    search-query <=> root.explorer-search;
-                    search-result: root.explorer-result;
-                    restore-to-new <=> root.explorer-restore-to-new;
-                    apply-inc-deletions <=> root.explorer-apply-inc;
+                    provider-idx <=> root.explorer-provider-idx; current-path: root.explorer-current-path;
+                    rows: root.explorer-rows; listing-status: root.explorer-listing-status;
+                    mkdir-name <=> root.explorer-mkdir-name; selected-batch-label: root.explorer-selected-batch;
+                    search-query <=> root.explorer-search; search-result: root.explorer-result;
+                    restore-to-new <=> root.explorer-restore-to-new; apply-inc-deletions <=> root.explorer-apply-inc;
                     restore-status: root.explorer-restore-status;
+                    provider-changed(idx) => { root.explorer-provider-changed(idx); }
+                    refresh-listing => { root.explorer-refresh(); } navigate-up => { root.explorer-navigate-up(); }
+                    open-row(p, d) => { root.explorer-open-row(p, d); }
+                    create-folder(n) => { root.explorer-create-folder(n); }
                     search-clicked(q) => { root.search-index(q); }
                     clear-terabox-recycle => { root.clear-terabox-recycle(); }
                     trigger-safe-restore => { root.trigger-safe-restore(); }
                 }
                 if root.active-tab == 3 : TabDiag {
-                    error-headline: root.error-headline;
-                    error-detail: root.error-detail;
-                    has-errors: root.has-errors;
-                    cpu-text: root.cpu-text;
-                    ram-text: root.ram-text;
-                    handles-text: root.handles-text;
-                    slow-ops-text: root.slow-ops-text;
-                    selftest-output: root.selftest-output;
-                    update-status: root.update-status;
-                    changelog-preview: root.changelog-preview;
-                    live-log-text: root.live-log-text;
-                    log-filter-idx <=> root.log-filter-idx;
+                    error-headline: root.error-headline; error-detail: root.error-detail;
+                    has-errors: root.has-errors; cpu-text: root.cpu-text; cpu-level: root.cpu-level;
+                    ram-text: root.ram-text; handles-text: root.handles-text;
+                    slow-ops-text: root.slow-ops-text; slow-ops-detail: root.slow-ops-detail;
+                    selftest-output: root.selftest-output; update-status: root.update-status;
+                    changelog-preview: root.changelog-preview; live-log-text: root.live-log-text;
+                    log-filter-idx <=> root.log-filter-idx; log-cat-idx <=> root.log-cat-idx;
+                    log-search-input <=> root.log-search-input;
                     run-selftest-archiver => { root.run-selftest-archiver(); }
                     run-selftest-sqlite => { root.run-selftest-sqlite(); }
                     run-selftest-network => { root.run-selftest-network(); }
                     refresh-log-viewer => { root.refresh-log-viewer(); }
                     cycle-log-filter => { root.cycle-log-filter(); }
+                    set-log-category(c) => { root.set-log-category(c); }
                     copy-redacted-log => { root.copy-redacted-log(); }
-                    check-updates => { root.check-updates(); }
-                    backup-userdata => { root.backup-userdata(); }
+                    check-updates => { root.check-updates(); } backup-userdata => { root.backup-userdata(); }
                 }
                 if root.active-tab == 4 : TabPlatform {
-                    os-name: root.os-name;
-                    is-windows: root.is-windows;
-                    is-android: root.is-android;
-                    data-dir: root.data-dir;
-                    startup-log: root.startup-log;
-                    autostart-enabled <=> root.autostart-enabled;
-                    tray-active <=> root.tray-active;
-                    android-wifi-only <=> root.android-wifi-only;
-                    android-charging-only <=> root.android-charging-only;
-                    show-bottom-nav <=> root.show-bottom-nav;
-                    status-bar-pos <=> root.status-bar-pos;
-                    proxy-mode-idx <=> root.proxy-mode-idx;
-                    proxy-url-input <=> root.proxy-url-input;
-                    network-status: root.network-status;
-                    awg-conf-input <=> root.awg-conf-input;
-                    awg-active <=> root.awg-active;
-                    android-backup-status: root.android-backup-status;
-                    lan-target-addr <=> root.lan-target-addr;
-                    lan-pin-input <=> root.lan-pin-input;
-                    phone-cat-apks <=> root.phone-cat-apks;
+                    os-name: root.os-name; is-windows: root.is-windows; is-android: root.is-android;
+                    data-dir: root.data-dir; startup-log: root.startup-log;
+                    revision-counter: root.revision-counter; lock-status-text: root.lock-status-text;
+                    autostart-enabled <=> root.autostart-enabled; tray-active <=> root.tray-active;
+                    minimize-to-tray <=> root.minimize-to-tray; pause-fullscreen-games <=> root.pause-fullscreen-games;
+                    wake-lock-enabled <=> root.wake-lock-enabled; delayed-start-input <=> root.delayed-start-input;
+                    global-limit-input <=> root.global-limit-input; android-wifi-only <=> root.android-wifi-only;
+                    android-charging-only <=> root.android-charging-only; show-bottom-nav <=> root.show-bottom-nav;
+                    status-bar-pos <=> root.status-bar-pos; proxy-mode-idx <=> root.proxy-mode-idx;
+                    proxy-url-input <=> root.proxy-url-input; network-status: root.network-status;
+                    awg-conf-input <=> root.awg-conf-input; awg-active <=> root.awg-active;
+                    android-backup-status: root.android-backup-status; lan-target-addr <=> root.lan-target-addr;
+                    lan-pin-input <=> root.lan-pin-input; phone-cat-apks <=> root.phone-cat-apks;
                     toggle-theme => { Theme.dark-mode = !Theme.dark-mode; }
-                    export-memo => { root.export-memo(); }
-                    toggle-autostart => { root.toggle-autostart(); }
-                    cycle-proxy-mode => { root.cycle-proxy-mode(); }
-                    apply-proxy(url) => { root.apply-proxy(url); }
-                    connect-awg(p) => { root.connect-awg(p); }
-                    disconnect-awg => { root.disconnect-awg(); }
+                    export-memo => { root.export-memo(); } toggle-autostart => { root.toggle-autostart(); }
+                    save-windows-settings => { root.save-windows-settings(); }
+                    check-lock-status => { root.check-lock-status(); }
+                    cycle-proxy-mode => { root.cycle-proxy-mode(); } apply-proxy(url) => { root.apply-proxy(url); }
+                    browse-awg-conf => { root.browse-awg-conf(); }
+                    connect-awg(p) => { root.connect-awg(p); } disconnect-awg => { root.disconnect-awg(); }
                     cycle-status-bar-pos => { root.status-bar-pos = Math.mod(root.status-bar-pos + 1, 3); }
                     toggle-bottom-nav => { root.show-bottom-nav = !root.show-bottom-nav; }
                     preview-startup-error => { root.startup-error-open = true; }
@@ -444,49 +363,34 @@ export component MainWindow inherits Window {
                     android-backup-cloud => { root.android-backup-cloud(); }
                 }
 
-                // Невидимая зона свайпа от левого края для Android / узкого окна
                 if root.compact-mode && !root.drawer-open : TouchArea {
-                    x: 0;
-                    y: 0;
-                    width: 18px;
-                    height: parent.height;
+                    x: 0; y: 0; width: 18px; height: parent.height;
                     moved => {
-                        if self.pressed && (self.mouse-x - self.pressed-x) > 16px {
-                            root.drawer-open = true;
-                        }
+                        if self.pressed && (self.mouse-x - self.pressed-x) > 16px { root.drawer-open = true; }
                     }
                 }
             }
         }
 
-        // Скрываемая нижняя панель навигации (Android / узкое окно)
-        if root.compact-mode && root.show-bottom-nav : MobileBottomNav {
-            active-tab <=> root.active-tab;
-        }
+        if root.compact-mode && root.show-bottom-nav : MobileBottomNav { active-tab <=> root.active-tab; }
 
-        // Нижняя строка состояния (по умолчанию)
         if root.status-bar-pos == 0 : StatusBarStrip {
-            toast-text: root.toast-text;
-            cpu-text: root.cpu-text;
-            ram-text: root.ram-text;
-            handles-text: root.handles-text;
+            toast-text: root.toast-text; has-errors: root.has-errors;
+            is-windows: root.is-windows; revision-counter: root.revision-counter;
+            post-action-idx: root.post-action-idx; cpu-text: root.cpu-text;
+            cpu-level: root.cpu-level; ram-text: root.ram-text; handles-text: root.handles-text;
+            cycle-post-action => { root.cycle-post-action(); }
         }
     }
 
-    // Выдвижное боковое меню поверх экрана
     MobileDrawerOverlay {
-        width: root.width;
-        height: root.height;
-        open <=> root.drawer-open;
-        active-tab <=> root.active-tab;
-        data-dir: root.data-dir;
-        has-errors: root.has-errors;
+        width: root.width; height: root.height;
+        open <=> root.drawer-open; active-tab <=> root.active-tab;
+        data-dir-short: root.data-dir-short; has-errors: root.has-errors;
     }
 
-    // Модальный диалог ошибки запуска с 5-шаговым журналом
     StartupErrorDialog {
-        width: root.width;
-        height: root.height;
+        width: root.width; height: root.height;
         open: root.startup-error-open;
         error-message: root.startup-error-message != "" ? root.startup-error-message : "Не удалось завершить один из шагов запуска. Проверьте журнал ниже.";
         startup-log: root.startup-log;
